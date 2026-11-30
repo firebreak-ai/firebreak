@@ -1,0 +1,57 @@
+# Firebreak 0.7.1 plan
+
+Branch: `develop/0.7.1`, cut from `main` at the 0.7.0 release (`470efc1`). Settled with the operator in a design interview on 2026-11-30.
+
+## Objective
+
+Remove everything left over from the 0.6.0 workflow that is not in use. 0.7.1 only removes: what stays behaves exactly as in 0.7.0. Anything worth having back is added or adapted on purpose in a later release, with its own evaluation.
+
+## What stays
+
+A piece stays when it works without the 0.6.0 runtime and there is reason to believe it helps: the operator uses it, or an evaluation showed an effect.
+
+- **`fbk-testplan`**, the test-list build flow, with `testplan.py` and its guides.
+- **`fbk-refactor`** and **`fbk-test-cleanup`**, with the scoring kit and `run-kit.py`.
+- **`fbk-cross-model-review`.** Its code, `fbk/cross_review.py`, becomes a standalone script beside `testplan.py`.
+- **`fbk-grilling`** and **`fbk-context-asset-authoring`.**
+- **`session_logs.py`**, which the plan retrospective uses.
+- **The guides the remaining skills read**, moved out of the old workflow's folders: the refactor guide (`fbk-docs/workflow/refactor.md`), the test-integrity guide (`fbk-docs/review/test-integrity.md`), and for cross-model review the two criteria sets it sends the other model (`fbk-docs/fbk-review-lenses/code-lens.md` and `fresh-eyes-lens.md`) and the external-adapter part of `fbk-docs/workflow/reviewer-execution.md`.
+
+## What goes
+
+- **The five phase skills and spec review.**
+- **Code review, fresh eyes, quality scan, test review, doc reconcile, council and improve.**
+- **The 0.6.0 runtime:** every hook in `assets/settings.json`, `fbk.py`, the rest of the `fbk/` package, and their tests and complexity backlog entries.
+- **The three agent files.**
+- **The old workflow's guides:** `fbk-docs/workflow/`, `fbk-docs/review/`, `fbk-docs/fbk-review-lenses/` and `state-driven-workflow.md`, apart from the guides above. The context asset authoring guide's agent page names the old reviewer roles as examples; those examples change.
+- **`docs/0.6.0/`**, and the parts of the architecture overview, decisions log and glossary that describe removed machinery.
+
+Superseded workflows live in git history; the `v0.7.0` tag holds all of it.
+
+## To adapt in a later release
+
+Each is new work that needs its own plan and evaluation:
+
+- **Design, as an architecture skill.** The test-list flow follows the patterns it sees and is weak at isolating what should be a separate module.
+- **Code review.**
+- **Improve**, reading the plan retrospectives that `fbk-testplan` keeps.
+
+## Upgrades
+
+The installer already deletes files a release no longer ships and removes its own hooks from `settings.json`. It leaves a project's `.fbk/` folder alone. No 0.6.0 work is open and there are no other known users, so the changelog says what was removed and that `FIREBREAK_GITHUB_BRANCH=v0.7.0` installs the old version.
+
+The benchmark kit installs 0.6.0 from a pinned commit through `git archive`, so it keeps working.
+
+## Out of scope
+
+The debt carried in from 0.7.0 goes to the next release: `testplan.py` functions above the complexity limit, the installer copying local cache folders, no test check on the per-test and final refactors, and the Go complexity measure.
+
+## Done means
+
+1. Every suite passes, including the installer and lint suites.
+2. A fresh install contains exactly the six skills, their scripts and guides, and no hooks.
+3. Upgrading a `v0.7.0` install removes the old files and hooks and leaves `.fbk/` alone.
+4. One small build in one-session mode completes from a clean install, with the suite and linter clean.
+5. Cross-model review runs once on a document.
+6. A search of the whole repository, shell and installer tests included, finds no reference to a removed skill, command or path.
+7. The README, architecture overview, changelog, glossary, decisions log, project instruction file and benchmark kit README describe only what remains.
