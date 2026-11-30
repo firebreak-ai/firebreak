@@ -3,7 +3,7 @@
 Invokes the Codex CLI against a prompt file, captures the output to a dated
 report file in the configured report directory, and prints a single JSON status
 object on stdout.  The runner never calls sys.exit with a non-zero code; every
-path returns 0 so the dispatch chokepoint records the invocation as outcome=pass.
+path returns 0 so a caller can always read the JSON status.
 
 JSON output shape:
     {"status": "success"|"failed"|"skipped", "report_path": <str|null>, "cause": <str|null>}

@@ -1,4 +1,4 @@
-"""Unit tests for fbk.cross_review — the `fbk cross-review` runner."""
+"""Unit tests for cross_review.py, the cross-model review runner."""
 
 import io
 import json
@@ -10,7 +10,7 @@ from unittest import mock
 
 import pytest
 
-import fbk.cross_review as _cross_review_mod
+import cross_review as _cross_review_mod
 
 
 # ---------------------------------------------------------------------------
@@ -18,7 +18,6 @@ import fbk.cross_review as _cross_review_mod
 # ---------------------------------------------------------------------------
 
 _REPO_ROOT = Path(__file__).parent.parent.parent.parent  # assets/fbk-scripts → repo root
-_FBK_PY = Path(__file__).parent.parent / "fbk.py"
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -64,7 +63,7 @@ def _write_prompt(tmp_path: Path, content: str = "Review this code.\n") -> Path:
 
 
 def _run_main(tmp_path: Path, extra_argv: list[str] | None = None) -> tuple[int | None, dict]:
-    """Invoke fbk.cross_review.main() with sys.argv pointing at tmp_path project root.
+    """Invoke cross_review.main() with sys.argv pointing at tmp_path project root.
 
     Returns (exit_code_or_None, parsed_json_output).
     exit_code_or_None is None when main() returns 0 (correct), the SystemExit
@@ -361,7 +360,7 @@ class TestAuthMarkerScan:
                     with mock.patch.object(
                         _cross_review_mod, "_timestamp", fake_ts
                     ) if hasattr(_cross_review_mod, "_timestamp") else mock.patch(
-                        "fbk.cross_review._timestamp", fake_ts, create=True
+                        "cross_review._timestamp", fake_ts, create=True
                     ):
                         exit_code, result = _run_main(
                             tmp_path,
@@ -420,7 +419,7 @@ class TestSuccessPath:
             with mock.patch("subprocess.run", side_effect=self._fake_run_writing(codex_body)):
                 with mock.patch("os.replace", side_effect=lambda src, dst: Path(src).rename(dst)):
                     with mock.patch(
-                        "fbk.cross_review._timestamp", return_value=fake_ts, create=True
+                        "cross_review._timestamp", return_value=fake_ts, create=True
                     ):
                         exit_code, result = _run_main(
                             tmp_path,
@@ -459,7 +458,7 @@ class TestSuccessPath:
         with mock.patch("shutil.which", return_value="/usr/bin/codex"):
             with mock.patch("subprocess.run", side_effect=self._fake_run_writing("# Review\n\nOK\n")):
                 with mock.patch("os.replace", side_effect=OSError("disk full")):
-                    with mock.patch("fbk.cross_review._timestamp", return_value="2026-01-01-120002", create=True):
+                    with mock.patch("cross_review._timestamp", return_value="2026-01-01-120002", create=True):
                         exit_code, result = _run_main(
                             tmp_path,
                             extra_argv=[
@@ -516,7 +515,7 @@ class TestSubprocessConstruction:
         with mock.patch("shutil.which", return_value="/usr/bin/codex"):
             with mock.patch("subprocess.run", side_effect=_capturing_run):
                 with mock.patch("os.replace", side_effect=lambda src, dst: Path(src).rename(dst)):
-                    with mock.patch("fbk.cross_review._timestamp", return_value="2026-01-01-120003", create=True):
+                    with mock.patch("cross_review._timestamp", return_value="2026-01-01-120003", create=True):
                         _run_main(
                             tmp_path,
                             extra_argv=[
@@ -590,10 +589,10 @@ class TestFilenameCollision:
         with mock.patch("shutil.which", return_value="/usr/bin/codex"):
             with mock.patch("subprocess.run", side_effect=_fake_run):
                 with mock.patch("os.replace", side_effect=lambda src, dst: Path(src).rename(dst)):
-                    with mock.patch("fbk.cross_review._timestamp", return_value=fixed_ts, create=True):
+                    with mock.patch("cross_review._timestamp", return_value=fixed_ts, create=True):
                         exit_code1, result1 = _run_main(tmp_path, extra_argv=extra)
 
-                    with mock.patch("fbk.cross_review._timestamp", return_value=fixed_ts, create=True):
+                    with mock.patch("cross_review._timestamp", return_value=fixed_ts, create=True):
                         exit_code2, result2 = _run_main(tmp_path, extra_argv=extra)
 
         assert result1["status"] == "success"
@@ -732,7 +731,7 @@ class TestRegressions:
         with mock.patch("shutil.which", return_value="/usr/bin/codex"):
             with mock.patch("subprocess.run", side_effect=_fake_run):
                 with mock.patch("os.replace", side_effect=lambda src, dst: Path(src).rename(dst)):
-                    with mock.patch("fbk.cross_review._timestamp", return_value="2026-01-01-120009", create=True):
+                    with mock.patch("cross_review._timestamp", return_value="2026-01-01-120009", create=True):
                         _, result = _run_main(
                             tmp_path,
                             extra_argv=[
@@ -784,8 +783,3 @@ class TestRegressions:
             f"Missing --prompt-file must yield failed; got: {result['status']!r}"
         )
         assert exit_code is None
-
-
-# ---------------------------------------------------------------------------
-# End-to-end through fbk.py dispatcher
-# ---------------------------------------------------------------------------
