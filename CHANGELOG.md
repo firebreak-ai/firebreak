@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.7.1]
+
 ## [0.7.0]
 
 0.6.0 served as a long evaluation version and was never tagged. 0.7.0 makes the flow those evaluations favoured the documented way to build. The README describes the evaluations and their limits.
