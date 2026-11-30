@@ -55,3 +55,7 @@ The debt carried in from 0.7.0 goes to the next release: `testplan.py` functions
 5. Cross-model review runs once on a document.
 6. A search of the whole repository, shell and installer tests included, finds no working reference to a removed skill, command or path: nothing that tells a reader or a script to use one. Records that name removed pieces on purpose stay: the changelog, release plans, the decisions log, tests that check the pieces are gone, and the benchmark kit's pinned 0.6.0 builds.
 7. The README, architecture overview, changelog, glossary, decisions log, project instruction file and benchmark kit README describe what remains, and say once where the removed workflow went.
+
+## Status
+
+2026-11-30: all seven are done. The full test runner passes. An install of `v0.7.0` upgraded to this branch removed 109 files and every hook, kept exactly the six skills, and left a project's `.fbk/` folder alone. A one-session build of a small Python change from a clean install finished in 2.5 minutes for $0.88 with the suite and linter clean. Cross-model review, run through its skill from a clean install, reviewed this plan with `gpt-6-astra`; two of its candidate findings led to the clearer wording of the objective and of the search check above.
