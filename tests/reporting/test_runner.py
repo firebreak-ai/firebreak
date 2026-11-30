@@ -95,7 +95,7 @@ def test_native_pytest_results_exact_nodeids_and_setup_errors(tmp_path):
     cwd = tmp_path / "assets/fbk-scripts"
     (cwd / "tests").mkdir(parents=True)
     (tmp_path / "tests/reporting").mkdir(parents=True)
-    (cwd / "tests/test_workflow_sample.py").write_text('''import pytest
+    (cwd / "tests/test_testplan_sample.py").write_text('''import pytest
 @pytest.fixture
 def broken():
     raise RuntimeError("fixture unavailable")
@@ -117,7 +117,7 @@ def test_xfail():
     assert runner.run(tmp_path, ["python"], tmp_path / "reports", prefix) == 2
     directory, summary = report(tmp_path / "reports")
     assert summary["counts"] == {"passed": 1, "failed": 1, "error": 1, "skipped": 2}
-    assert summary["groups"][0]["name"] == "python/workflow"
+    assert summary["groups"][0]["name"] == "python/testplan"
     failure = next(r for r in summary["results"] if r["status"] == "failed")
     assert failure["nodeid"].endswith('test_failure[odd.id [quoted]]')
     assert failure["argv"][-1].split("::", 1)[1] == failure["nodeid"].split("::", 1)[1]

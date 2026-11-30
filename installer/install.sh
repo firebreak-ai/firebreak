@@ -235,8 +235,8 @@ check_uv() {
 }
 
 # Create a project-local venv inside the install target and populate it with
+# Firebreak's Python deps. Called after install_files copies pyproject.toml to
 # the target. The cross-model review skill runs its script with this venv's python.
-# the target. The dispatcher (fbk.py) discovers this venv via sys.path injection.
 setup_python_venv() {
   local fbk_scripts_dir="$TARGET_DIR/fbk-scripts"
   local venv_dir="$fbk_scripts_dir/.venv"

@@ -4,7 +4,7 @@ Branch: `develop/0.7.1`, cut from `main` at the 0.7.0 release (`470efc1`). Settl
 
 ## Objective
 
-Remove everything left over from the 0.6.0 workflow that is not in use. 0.7.1 only removes: what stays behaves exactly as in 0.7.0. Anything worth having back is added or adapted on purpose in a later release, with its own evaluation.
+Remove everything left over from the 0.6.0 workflow that is not in use. 0.7.1 adds no feature and changes no behavior of what stays; it removes pieces and moves or rewords what the remaining pieces point to. Anything worth having back is added or adapted on purpose in a later release, with its own evaluation.
 
 ## What stays
 
@@ -15,7 +15,7 @@ A piece stays when it works without the 0.6.0 runtime and there is reason to bel
 - **`fbk-cross-model-review`.** Its code, `fbk/cross_review.py`, becomes a standalone script beside `testplan.py`.
 - **`fbk-grilling`** and **`fbk-context-asset-authoring`.**
 - **`session_logs.py`**, which the plan retrospective uses.
-- **The guides the remaining skills read**, moved out of the old workflow's folders: the refactor guide (`fbk-docs/workflow/refactor.md`), the test-integrity guide (`fbk-docs/review/test-integrity.md`), and for cross-model review the two criteria sets it sends the other model (`fbk-docs/fbk-review-lenses/code-lens.md` and `fresh-eyes-lens.md`) and the external-adapter part of `fbk-docs/workflow/reviewer-execution.md`.
+- **The guides the remaining skills read**, moved out of the old workflow's folders: the refactor guide (`fbk-docs/refactor.md`) and the test-integrity guide (`fbk-docs/test-integrity.md`). Cross-model review had pointed at two review-criteria files and part of the guide on running an outside reviewer; that part depended on the removed check commands, and its reference guide already states the criteria in plain language, so it now reads only its own guide.
 
 ## What goes
 
@@ -23,7 +23,7 @@ A piece stays when it works without the 0.6.0 runtime and there is reason to bel
 - **Code review, fresh eyes, quality scan, test review, doc reconcile, council and improve.**
 - **The 0.6.0 runtime:** every hook in `assets/settings.json`, `fbk.py`, the rest of the `fbk/` package, and their tests and complexity backlog entries.
 - **The three agent files.**
-- **The old workflow's guides:** `fbk-docs/workflow/`, `fbk-docs/review/`, `fbk-docs/fbk-review-lenses/` and `state-driven-workflow.md`, apart from the guides above. The context asset authoring guide's agent page names the old reviewer roles as examples; those examples change.
+- **The old workflow's guides:** `fbk-docs/workflow/`, `fbk-docs/review/`, `fbk-docs/fbk-review-lenses/` and `state-driven-workflow.md`, apart from the guides above. The context asset authoring guide's agent page pointed to the old reviewer role files as its examples; that subsection goes.
 - **`docs/0.6.0/`**, and the parts of the architecture overview, decisions log and glossary that describe removed machinery.
 
 Superseded workflows live in git history; the `v0.7.0` tag holds all of it.
@@ -53,5 +53,5 @@ The debt carried in from 0.7.0 goes to the next release: `testplan.py` functions
 3. Upgrading a `v0.7.0` install removes the old files and hooks and leaves `.fbk/` alone.
 4. One small build in one-session mode completes from a clean install, with the suite and linter clean.
 5. Cross-model review runs once on a document.
-6. A search of the whole repository, shell and installer tests included, finds no reference to a removed skill, command or path.
-7. The README, architecture overview, changelog, glossary, decisions log, project instruction file and benchmark kit README describe only what remains.
+6. A search of the whole repository, shell and installer tests included, finds no working reference to a removed skill, command or path: nothing that tells a reader or a script to use one. Records that name removed pieces on purpose stay: the changelog, release plans, the decisions log, tests that check the pieces are gone, and the benchmark kit's pinned 0.6.0 builds.
+7. The README, architecture overview, changelog, glossary, decisions log, project instruction file and benchmark kit README describe what remains, and say once where the removed workflow went.

@@ -55,9 +55,8 @@ its name reflects that scope.
 ## Maintaining the suite
 
 Keep tests beside their existing subsystem filename families; the runner owns the
-report grouping. Current state-driven runtime cases are `test_workflow_*`.
-Workflow, standalone pipeline, review, installation, and reporting have separate
-groups. Installer behavior includes both Python confinement/migration cases and
+report grouping. The test-list tool, cross-model review, installation and
+reporting have separate groups. Installer behavior includes both Python confinement/migration cases and
 shell lifecycle suites. Test identities stay stable for imports and mutation targets.
 
 Use pytest's value comparisons and isolated fixtures. Include subprocess status,
@@ -86,12 +85,3 @@ python3 tests/lint/check.py --lower
 
 Where a finding marks code that is right as it stands, the reason goes beside it:
 `# noqa: <RULE> - <reason>`.
-
-## Handoff behavior evaluation
-
-The managed retrospective and improvement commands are covered by the workflow
-tests, including public command integration. The
-[observability validation](0.6.0/observability-validation.md) records their evidence
-boundaries and an independent use of the revised improvement skill.
-
-The dispatcher lifecycle test (`test_workflow_cli_lifecycle.py`) runs `fbk.py` as a subprocess through a full feature with a fake review host on PATH. The fake host asserts the invocation contract, and the test checks the persisted record from outside: file digests, the revision hash, lock and check evidence, review provenance, and agreement between close, status, and report. Live model evaluations are explicit opt-ins outside the repository; their results are integration evidence, not proof of source inspection or long-term attention reliability.

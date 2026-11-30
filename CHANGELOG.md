@@ -2,6 +2,21 @@
 
 ## [0.7.1]
 
+0.7.1 removes the 0.6.0 workflow, which 0.7.0 kept installed but superseded. Nothing that stays changes how it behaves.
+
+### Removed
+
+- **The five phase skills and spec review** (`fbk-intent`, `fbk-design`, `fbk-spec`, `fbk-breakdown`, `fbk-implement`, `fbk-spec-review`).
+- **Code review, fresh eyes, quality scan, test review, doc reconcile, council and improve.** Design, code review and improve are candidates to come back, reworked and evaluated, in a later release.
+- **The workflow runtime:** every hook, `fbk.py`, the `fbk/` Python package, the agent definitions and the workflow's guides. Firebreak now installs no hooks.
+
+An upgrade deletes the removed files and hooks and leaves a project's `.fbk/` folder alone. To install the last release that has the 0.6.0 workflow, set `FIREBREAK_GITHUB_BRANCH=v0.7.0` before running the installer.
+
+### Changed
+
+- **Cross-model review runs a standalone script,** `fbk-scripts/cross_review.py`, and takes its review criteria from its own reference guide.
+- **The refactor and test-integrity guides** moved to `fbk-docs/refactor.md` and `fbk-docs/test-integrity.md`.
+
 ## [0.7.0]
 
 0.6.0 served as a long evaluation version and was never tagged. 0.7.0 makes the flow those evaluations favoured the documented way to build. The README describes the evaluations and their limits.

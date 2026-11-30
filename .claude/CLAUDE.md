@@ -6,11 +6,11 @@ Maintainability is the relative cost of future changes, bug fixes and feature wo
 
 Every change in this repo serves that purpose. Judge each proposal, result and recommendation by what it does for correctness and for the cost of future changes.
 
-## Working on the 0.7.0 branch
+## Working on the 0.7.1 branch
 
-`docs/0.7.0/plan.md` states this release's scope. The documented way to build is the test-list flow: the `fbk-testplan` skill, `assets/fbk-scripts/testplan.py`, and the guides in `assets/fbk-docs/testplan/` and `assets/fbk-docs/workflow/refactor.md`. A change to that flow ships after an evaluation shows a positive effect; the `EVAL.md` beside each evaluated skill says how it is measured.
+`docs/0.7.1/plan.md` states this release's scope: removing the unused 0.6.0 workflow. `docs/0.7.0/plan.md` records the test-list flow and the evaluations behind it. The documented way to build is the test-list flow: the `fbk-testplan` skill, `assets/fbk-scripts/testplan.py`, and the guides in `assets/fbk-docs/testplan/` and `assets/fbk-docs/refactor.md`. A change to that flow ships after an evaluation shows a positive effect; the `EVAL.md` beside each evaluated skill says how it is measured.
 
-The 0.6.0 workflow stays installed and frozen. Read `docs/architecture-overview.md` for the design and `docs/0.6.0/plan.md` for rationale. `.fbk/` workflows follow `assets/fbk-docs/state-driven-workflow.md`. Current decisions are in `docs/decisions-log.md`. Superseded workflows and their assets live in git history.
+Read `docs/architecture-overview.md` for the design. Current decisions are in `docs/decisions-log.md`. Superseded workflows and their assets, including the 0.6.0 workflow, live in git history; the `v0.7.0` tag is the last release that carries it.
 
 For context asset authoring principles, read `assets/fbk-docs/fbk-context-assets.md`.
 

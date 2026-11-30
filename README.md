@@ -116,21 +116,15 @@ The benchmark kit and its method are in [`benchmark/maintainability`](benchmark/
 
 ## Other tools
 
-These skills run on request. None has been through its own evaluation yet. [Other tools](docs/guide/other-tools.md) says what each one does and which ones need the earlier workflow.
+These skills run on request. None has been through its own evaluation yet. [Other tools](docs/guide/other-tools.md) says what each one does.
 
-- `/fbk-code-review`: independent review of code against its requirements.
-- `/fbk-test-review`: whether tests would catch real mistakes.
-- `/fbk-quality-scan`: up to five ranked quality problems in a change.
-- `/fbk-fresh-eyes`: an independent read of a document.
 - `/fbk-cross-model-review`: a second opinion from a different AI model.
-- `/fbk-council`: a short discussion among several reviewers on an open question.
-- `/fbk-doc-reconcile`: where the documentation no longer matches the code.
 - `/fbk-grilling`: questions that resolve open decisions one at a time.
-- `/fbk-improve`: investigates recorded problems with the workflow itself.
+- `/fbk-context-asset-authoring`: guidance for writing skills, rules and agents, which I use to work on Firebreak itself.
 
 ## The earlier workflow
 
-Version 0.6.0 built changes through five phases: intent, design, spec, breakdown and implementation, each with its own document and review. It used heavy hook scripting to force phases through a rigorous ceremony to prevent dropped instructions or hallucinations. It produced better code than a model working from the specification with no method, but at a cost in time and money that the results did not justify, as the section above describes - and it added complexity and scope creep as well. Those skills are still installed so the evaluations can keep running them, and `/fbk-testplan` replaces them. The [workflow guide](assets/fbk-docs/state-driven-workflow.md) describes how they work. I expect many/most/all of these to be deprecated in an upcoming release, after I go through them all fully.
+Version 0.6.0 built changes through five phases: intent, design, spec, breakdown and implementation, each with its own document and review, enforced by heavy hook scripting. It cost more time and money than its results justified, as the section above describes, and it added complexity and scope creep. It was removed in 0.7.1; the `v0.7.0` tag is the last release that has it. Some of its pieces, such as design and code review, may come back reworked and evaluated in later releases.
 
 ## Documentation and feedback
 

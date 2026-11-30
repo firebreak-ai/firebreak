@@ -12,8 +12,7 @@ fixture discovery. Assign reporting groups from paths and filename
 families in one runner-owned mapping. Every collected test belongs to one group;
 unmatched Python files remain visible under `python/other`.
 
-Use `python/workflow`, `python/pipeline`, `python/installer`, `python/dispatcher`,
-`python/review`, `python/other`, `reporting/infrastructure`, and `shell/installer`. Filename families are assigned in the runner; reporting
+Use `python/testplan`, `python/installer`, `python/review`, `python/other`, `reporting/infrastructure`, and `shell/installer`. Filename families are assigned in the runner; reporting
 infrastructure uses the `python_cases` count unit. Keep each source filename and original pytest node ID or TAP
 row description in the result. Shell rows may contain several checks or loop
 variants: label their totals as assessment rows, separately from Python cases.
@@ -62,7 +61,7 @@ the working directory. An assertion message without the observed result is
 insufficient when the underlying command output was discarded.
 
 Rerun Python cases using their original node IDs from `assets/fbk-scripts`, for
-example `uv run python -m pytest -vv tests/test_workflow_commands.py`. Prefer the
+example `uv run python -m pytest -vv tests/test_testplan.py`. Prefer the
 exact failing node ID when available. Rerun a shell row through its entire source
 suite, such as `bash tests/installer/test-install.sh` from the repository root;
 rows often depend on earlier setup. Record argument arrays and working directory

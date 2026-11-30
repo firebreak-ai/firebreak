@@ -214,6 +214,8 @@ session behaves.
   wording goes in a new file or folder, and the results name which one they used.
 - `FBK_ASSETS` defaults to a fixed commit in `build/fbk-drive.sh`. Move the default only when a new version becomes
   the baseline, and say so in the commit.
+- The five-phase workflow that `build/fbk-drive.sh` drives was removed in 0.7.1. Its `FBK_ASSETS` must name a commit
+  at or before the `v0.7.0` tag; the test-list builds can use any later commit.
 - The measures in `measure/` and `build/quality.py` are part of every result. A changed measure means every build in
   a comparison is scored again with the same scripts; the run folders keep each checkpoint's code for that.
 - Every recorded result names: the Firebreak commit, the prompts folder, the model, the date, and the limits the
