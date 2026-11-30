@@ -63,7 +63,7 @@ insufficient when the underlying command output was discarded.
 Rerun Python cases using their original node IDs from `assets/fbk-scripts`, for
 example `uv run python -m pytest -vv tests/test_testplan.py`. Prefer the
 exact failing node ID when available. Rerun a shell row through its entire source
-suite, such as `bash tests/installer/test-install.sh` from the repository root;
+suite, such as `bash tests/installer/test-current-assets-install.sh` from the repository root;
 rows often depend on earlier setup. Record argument arrays and working directory
 as data as well as rendering a safely quoted command. Never execute a rendered
 command through `eval`.
@@ -94,14 +94,14 @@ The minimal JSON shape is:
   }],
   "results": [{
     "group": "shell/installer",
-    "source": "tests/installer/test-install.sh",
-    "name": "fresh install creates fbk-prefixed files in target",
+    "source": "tests/installer/test-current-assets-install.sh",
+    "name": "every file the skills name is installed",
     "status": "failed",
     "diagnostic": "Expected installed prompt; file missing",
     "cwd": "/checkout",
-    "argv": ["bash", "tests/installer/test-install.sh"],
+    "argv": ["bash", "tests/installer/test-current-assets-install.sh"],
     "exit_code": 1,
-    "artifacts": ["shell/installer/test-install.stdout.log"]
+    "artifacts": ["shell/installer/test-current-assets-install.stdout.log"]
   }]
 }
 ```
