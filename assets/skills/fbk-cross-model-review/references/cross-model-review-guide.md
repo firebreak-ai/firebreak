@@ -8,27 +8,19 @@ the report.
 
 ---
 
-## (a) Lens mapping
+## (a) Review types
 
-The review type determines which lens to use as the criteria reference. Only two
-review types are in scope for v1:
+The review type sets the criteria in section (c) and the report name:
 
-| Target kind | Lens file | Report slug |
+| Target kind | Criteria | Report slug |
 |---|---|---|
-| Written artifact (PRD, spec, design, or breakdown) | `fbk-docs/fbk-review-lenses/fresh-eyes-lens.md` | `fresh-eyes` |
-| Code change (diff or implementation) | `fbk-docs/fbk-review-lenses/code-lens.md` | `code-review` |
+| Written artifact (a plan, requirements, a design) | Fresh-eyes criteria | `fresh-eyes` |
+| Code change (diff or implementation) | Code-review criteria | `code-review` |
 
-The lens is a **criteria reference**, not a script for Codex to follow. The agent
-reads the lens to extract the detection targets and severity vocabulary, then writes
-a prompt in plain language that conveys those criteria to the external model.
+A cross-model code review is a **lighter second opinion**: a cold read against
+behavioral and structural criteria, not a full review pipeline.
 
-A cross-model code review is a **lighter second opinion** grounded in the code
-lens's criteria — not a reproduction of the internal code-review pipeline. The
-external model does not run the full detection passes, challenger loop, or
-structured sighting format. It gives a cold read against the same behavioral and
-structural criteria.
-
-Other review types are out of v1 scope.
+Other review types are out of scope.
 
 ---
 
@@ -43,7 +35,7 @@ works for a document, but inlining always works and avoids the sandbox trap.
 
 **Written artifacts**: inline the document text into the prompt (or, if the file is
 under the project root, reference its path). Include any source-of-truth context
-files the lens calls for (shared interface definitions, convention documents) as
+files the review needs (shared interface definitions, convention documents) as
 supplemental reading — label them as comparison anchors, not authoring notes.
 
 **Scoped (post-fix) written-artifact reviews**: when the request is a follow-up
@@ -79,10 +71,9 @@ this order:
 > the authoring history, the internal review, or any prior drafts. Your job is to
 > read the target and surface what a careful engineer would notice.
 
-**2. Criteria drawn from the lens in plain language**
+**2. Criteria in plain language**
 
-Translate the lens's detection targets into plain instructions. Use the lens's own
-severity words without redefining them.
+Use the criteria for the review type, with their own severity words.
 
 For a **fresh-eyes review**:
 
@@ -135,10 +126,10 @@ opted in:
 
 ```bash
 firebreak_dir="${CLAUDE_PROJECT_DIR:-$PWD}/.claude"
-if [ ! -f "$firebreak_dir/fbk-scripts/fbk.py" ]; then
+if [ ! -f "$firebreak_dir/fbk-scripts/cross_review.py" ]; then
     firebreak_dir="$HOME/.claude"
 fi
-python3 "$firebreak_dir/fbk-scripts/fbk.py" cross-review --check-opt-in --project-root <root>
+"$firebreak_dir/fbk-scripts/.venv/bin/python" "$firebreak_dir/fbk-scripts/cross_review.py" --check-opt-in --project-root <root>
 ```
 
 - **`status: skipped`** (block absent or `enabled` not true): skip the cross-model review
@@ -153,10 +144,10 @@ Once the target is gathered and the prompt written, invoke the runner:
 
 ```bash
 firebreak_dir="${CLAUDE_PROJECT_DIR:-$PWD}/.claude"
-if [ ! -f "$firebreak_dir/fbk-scripts/fbk.py" ]; then
+if [ ! -f "$firebreak_dir/fbk-scripts/cross_review.py" ]; then
     firebreak_dir="$HOME/.claude"
 fi
-python3 "$firebreak_dir/fbk-scripts/fbk.py" cross-review --prompt-file <p> --review-type <slug> --report-dir <dir> --project-root <root> --target-label <text>
+"$firebreak_dir/fbk-scripts/.venv/bin/python" "$firebreak_dir/fbk-scripts/cross_review.py" --prompt-file <p> --review-type <slug> --report-dir <dir> --project-root <root> --target-label <text>
 ```
 
 `<slug>` is `fresh-eyes` for a document review or `code-review` for a code change. Branch on

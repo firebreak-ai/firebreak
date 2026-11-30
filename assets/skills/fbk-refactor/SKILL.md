@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 Refactor one target the operator chooses. The result is a branch with a commit that changes production code only, and a committed report at `.fbk/refactor/<target>.md` listing every change and trial with run evidence.
 
-Resolve `firebreak_dir`: use `${CLAUDE_PROJECT_DIR:-$PWD}/.claude` when it contains `fbk-docs/workflow/refactor.md`, otherwise `$HOME/.claude`. Steps 2 and 3 follow `$firebreak_dir/fbk-docs/scoring-kit/procedure.md`; the refactor method is `$firebreak_dir/fbk-docs/workflow/refactor.md`.
+Resolve `firebreak_dir`: use `${CLAUDE_PROJECT_DIR:-$PWD}/.claude` when it contains `fbk-docs/refactor.md`, otherwise `$HOME/.claude`. Steps 2 and 3 follow `$firebreak_dir/fbk-docs/scoring-kit/procedure.md`; the refactor method is `$firebreak_dir/fbk-docs/refactor.md`.
 
 The steps run in order: each one's output is the next one's input.
 

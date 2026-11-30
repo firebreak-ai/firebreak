@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Clean up the tests for one target the operator chooses. The result is a branch with a test-only commit, a committed report at `.fbk/test-cleanup/<target>.md` explaining every change with run evidence, and, for each production change the operator approves, its own commit.
 
-Resolve `firebreak_dir`: use `${CLAUDE_PROJECT_DIR:-$PWD}/.claude` when it contains `fbk-docs/review/test-integrity.md`, otherwise `$HOME/.claude`. Steps 2 and 3 follow `$firebreak_dir/fbk-docs/scoring-kit/procedure.md`. The trim brief, `test-trim.md`, is in this skill's directory. Fill every `{placeholder}` in a brief before passing it as a subagent's prompt.
+Resolve `firebreak_dir`: use `${CLAUDE_PROJECT_DIR:-$PWD}/.claude` when it contains `fbk-docs/test-integrity.md`, otherwise `$HOME/.claude`. Steps 2 and 3 follow `$firebreak_dir/fbk-docs/scoring-kit/procedure.md`. The trim brief, `test-trim.md`, is in this skill's directory. Fill every `{placeholder}` in a brief before passing it as a subagent's prompt.
 
 The steps run in order: each one's output is the next one's input.
 
@@ -29,7 +29,7 @@ Follow "Build the kit and measure the tests" in the procedure. Its result on the
 
 ## 4. Trim, strengthen and merge
 
-Start a subagent with `test-trim.md` as its prompt, giving it the rules, the target's test files and helpers, the change detectors from the baseline's working part, the test command and the path to `$firebreak_dir/fbk-docs/review/test-integrity.md`. Give it nothing else from the kit: not the kit files, their folder or which wrong versions the old suite caught, since the kit measures its tests. It edits the tests in the working tree.
+Start a subagent with `test-trim.md` as its prompt, giving it the rules, the target's test files and helpers, the change detectors from the baseline's working part, the test command and the path to `$firebreak_dir/fbk-docs/test-integrity.md`. Give it nothing else from the kit: not the kit files, their folder or which wrong versions the old suite caught, since the kit measures its tests. It edits the tests in the working tree.
 
 Put each question it returns to the operator, then send the answer back to the same subagent. Hold each possible bug it returns for step 7.
 
