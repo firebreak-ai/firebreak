@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 566" width="760" role="img" aria-labelledby="t d">
+  <title id="t">How a Firebreak build runs</title>
+  <desc id="d">You say what you want, answer interview questions, and approve a list of behaviors, each shown by examples. After the approval Firebreak builds one test at a time with a refactor after each, refactors the whole change, and reports.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .lane { font-size: 13px; font-weight: 600; letter-spacing: .08em; fill: #59636e; }
+    .h { font-size: 15px; font-weight: 600; }
+    .s { font-size: 12.5px; fill: #59636e; }
+    .you { fill: #ddf4ff; stroke: #0969da; }
+    .fb { fill: #fff1e5; stroke: #bc4c00; }
+    .box { stroke-width: 1.5; }
+    .line { stroke: #59636e; stroke-width: 1.5; fill: none; }
+    .head { fill: #59636e; }
+    .gate { stroke: #59636e; stroke-width: 1.5; stroke-dasharray: 6 5; }
+    .gatetext { font-size: 12.5px; font-weight: 600; fill: #59636e; }
+    .band { fill: #f6f8fa; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #f0f6fc; }
+      .lane, .s, .gatetext { fill: #9198a1; }
+      .you { fill: #0c2d6b; stroke: #4493f8; }
+      .fb { fill: #5a1e02; stroke: #f0883e; }
+      .line, .gate { stroke: #9198a1; }
+      .head { fill: #9198a1; }
+      .band { fill: #151b23; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="head" d="M0 0 L10 5 L0 10 z"/>
+    </marker>
+  </defs>
+
+  <rect class="band" x="0" y="318" width="760" height="248" rx="8"/>
+
+  <text class="lane" x="190" y="28" text-anchor="middle">YOU</text>
+  <text class="lane" x="570" y="28" text-anchor="middle">FIREBREAK</text>
+
+  <!-- You: say what you want -->
+  <rect class="box you" x="40" y="46" width="300" height="56" rx="8"/>
+  <text class="h" x="190" y="70" text-anchor="middle">Say what you want</text>
+  <text class="s" x="190" y="89" text-anchor="middle">/fbk-testplan, then one change in your own words</text>
+  <path class="line" marker-end="url(#a)" d="M340 74 H570 V128"/>
+
+  <!-- Interview -->
+  <rect class="box fb" x="420" y="130" width="300" height="56" rx="8"/>
+  <text class="h" x="570" y="154" text-anchor="middle">Reads your code, then interviews you</text>
+  <text class="s" x="570" y="173" text-anchor="middle">asks only what it cannot work out</text>
+  <rect class="box you" x="40" y="130" width="300" height="56" rx="8"/>
+  <text class="h" x="190" y="154" text-anchor="middle">Answer the questions</text>
+  <text class="s" x="190" y="173" text-anchor="middle">"no preference" is a fine answer</text>
+  <path class="line" marker-start="url(#a)" marker-end="url(#a)" d="M343 158 H417"/>
+  <path class="line" marker-end="url(#a)" d="M570 186 V212"/>
+
+  <!-- The list -->
+  <rect class="box fb" x="420" y="214" width="300" height="56" rx="8"/>
+  <text class="h" x="570" y="238" text-anchor="middle">Writes a list of behaviors</text>
+  <text class="s" x="570" y="257" text-anchor="middle">each with examples: given, when, then</text>
+  <rect class="box you" x="40" y="214" width="300" height="56" rx="8"/>
+  <text class="h" x="190" y="238" text-anchor="middle">Review and approve the list</text>
+  <text class="s" x="190" y="257" text-anchor="middle">your one approval</text>
+  <path class="line" marker-end="url(#a)" d="M420 242 H343"/>
+
+  <!-- Gate -->
+  <path class="line" marker-end="url(#a)" d="M190 270 V300 H570 V346"/>
+  <text class="gatetext" x="24" y="338">AFTER YOUR APPROVAL, IT RUNS WITHOUT YOU</text>
+
+  <!-- Build loop -->
+  <rect class="box fb" x="420" y="348" width="300" height="56" rx="8"/>
+  <text class="h" x="570" y="372" text-anchor="middle">Builds one test at a time</text>
+  <text class="s" x="570" y="391" text-anchor="middle">write the test, make it pass, refactor</text>
+  <path class="line" marker-end="url(#a)" d="M720 390 H744 V362 H723"/>
+  <text class="s" x="408" y="380" text-anchor="end">repeats for every test</text>
+  <path class="line" marker-end="url(#a)" d="M570 404 V430"/>
+
+  <!-- Final refactor -->
+  <rect class="box fb" x="420" y="432" width="300" height="56" rx="8"/>
+  <text class="h" x="570" y="456" text-anchor="middle">Final refactor</text>
+  <text class="s" x="570" y="475" text-anchor="middle">a fresh agent looks at the whole change at once</text>
+  <path class="line" marker-end="url(#a)" d="M570 488 V516 H343"/>
+
+  <!-- Report -->
+  <rect class="box you" x="40" y="492" width="300" height="56" rx="8"/>
+  <text class="h" x="190" y="516" text-anchor="middle">Read the report</text>
+  <text class="s" x="190" y="535" text-anchor="middle">what was built; tests added, changed, removed</text>
+</svg>

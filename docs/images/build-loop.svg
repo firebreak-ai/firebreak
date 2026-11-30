@@ -1,0 +1,458 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 545" width="760" role="img" aria-labelledby="t d">
+  <title id="t">The build loop, one test at a time</title>
+  <desc id="d">Every planned test starts skipped. For each test in turn, Firebreak removes its skip and sees it fail, makes it pass with the smallest change, refactors the code that step touched, and closes the step only when the whole suite and the linter pass. A picture of the code grows as each test passes and gets simpler at each refactor. When every test passes, a fresh agent refactors the whole change and merges a rule that had been written in two places.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .lane { font-size: 13px; font-weight: 600; letter-spacing: .08em; fill: #59636e; }
+    .h { font-size: 15px; font-weight: 600; }
+    .s { font-size: 12px; fill: #59636e; }
+    .t { font-size: 13px; }
+    .ct { font-size: 11.5px; font-weight: 600; }
+    .box { stroke-width: 1.5; }
+    .row { fill: #ffffff; stroke: #d1d9e0; }
+    .fb { fill: #fff1e5; stroke: #bc4c00; }
+    .hl { fill: #ffd8b5; stroke: #bc4c00; stroke-width: 3; }
+    .skipc { fill: #eff2f5; stroke: #d1d9e0; } .skipt { fill: #59636e; }
+    .redc { fill: #ffebe9; stroke: #cf222e; } .redt { fill: #cf222e; }
+    .greenc { fill: #dafbe1; stroke: #1a7f37; } .greent { fill: #1a7f37; }
+    .bar.n { fill: #afb8c1; } .bar.g { fill: #2da44e; } .bar.o { fill: #e16f24; }
+    .line { stroke: #59636e; stroke-width: 1.5; fill: none; }
+    .head { fill: #59636e; }
+    .band { fill: #f6f8fa; }
+    .finalbox { fill: #fff1e5; stroke: #bc4c00; }
+    .finalhl { fill: #ffd8b5; stroke: #bc4c00; stroke-width: 3; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #f0f6fc; }
+      .lane, .s { fill: #9198a1; }
+      .row { fill: #0d1117; stroke: #3d444d; }
+      .fb, .finalbox { fill: #5a1e02; stroke: #f0883e; }
+      .hl, .finalhl { fill: #8a3a0a; stroke: #f0883e; }
+      .skipc { fill: #212830; stroke: #3d444d; } .skipt { fill: #9198a1; }
+      .redc { fill: #490202; stroke: #f85149; } .redt { fill: #f85149; }
+      .greenc { fill: #033a16; stroke: #3fb950; } .greent { fill: #3fb950; }
+      .bar.n { fill: #656c76; } .bar.g { fill: #3fb950; } .bar.o { fill: #f0883e; }
+      .line { stroke: #9198a1; }
+      .head { fill: #9198a1; }
+      .band { fill: #151b23; }
+    }
+    @keyframes st0 {
+      0.000% { opacity: 0; }
+      0.000% { opacity: 0; }
+      0.000% { opacity: 1; }
+      4.557% { opacity: 1; }
+      5.063% { opacity: 0; }
+      19.747% { opacity: 0; }
+      20.253% { opacity: 1; }
+      24.810% { opacity: 1; }
+      25.316% { opacity: 0; }
+      40.000% { opacity: 0; }
+      40.506% { opacity: 1; }
+      45.063% { opacity: 1; }
+      45.570% { opacity: 0; }
+      60.253% { opacity: 0; }
+      60.759% { opacity: 1; }
+      65.316% { opacity: 1; }
+      65.823% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes st1 {
+      0.000% { opacity: 0; }
+      4.557% { opacity: 0; }
+      5.063% { opacity: 1; }
+      9.620% { opacity: 1; }
+      10.127% { opacity: 0; }
+      24.810% { opacity: 0; }
+      25.316% { opacity: 1; }
+      29.873% { opacity: 1; }
+      30.380% { opacity: 0; }
+      45.063% { opacity: 0; }
+      45.570% { opacity: 1; }
+      50.127% { opacity: 1; }
+      50.633% { opacity: 0; }
+      65.316% { opacity: 0; }
+      65.823% { opacity: 1; }
+      70.380% { opacity: 1; }
+      70.886% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes st2 {
+      0.000% { opacity: 0; }
+      9.620% { opacity: 0; }
+      10.127% { opacity: 1; }
+      14.684% { opacity: 1; }
+      15.190% { opacity: 0; }
+      29.873% { opacity: 0; }
+      30.380% { opacity: 1; }
+      34.937% { opacity: 1; }
+      35.443% { opacity: 0; }
+      50.127% { opacity: 0; }
+      50.633% { opacity: 1; }
+      55.190% { opacity: 1; }
+      55.696% { opacity: 0; }
+      70.380% { opacity: 0; }
+      70.886% { opacity: 1; }
+      75.443% { opacity: 1; }
+      75.949% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes st3 {
+      0.000% { opacity: 0; }
+      14.684% { opacity: 0; }
+      15.190% { opacity: 1; }
+      19.747% { opacity: 1; }
+      20.253% { opacity: 0; }
+      34.937% { opacity: 0; }
+      35.443% { opacity: 1; }
+      40.000% { opacity: 1; }
+      40.506% { opacity: 0; }
+      55.190% { opacity: 0; }
+      55.696% { opacity: 1; }
+      60.253% { opacity: 1; }
+      60.759% { opacity: 0; }
+      75.443% { opacity: 0; }
+      75.949% { opacity: 1; }
+      80.506% { opacity: 1; }
+      81.013% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes t0red {
+      0.000% { opacity: 0; }
+      0.000% { opacity: 0; }
+      0.000% { opacity: 1; }
+      4.557% { opacity: 1; }
+      5.063% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes t0green {
+      0.000% { opacity: 0; }
+      4.557% { opacity: 0; }
+      5.063% { opacity: 1; }
+      99.494% { opacity: 1; }
+      100.000% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes t1skip {
+      0.000% { opacity: 0; }
+      0.000% { opacity: 0; }
+      0.000% { opacity: 1; }
+      19.747% { opacity: 1; }
+      20.253% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes t1red {
+      0.000% { opacity: 0; }
+      19.747% { opacity: 0; }
+      20.253% { opacity: 1; }
+      24.810% { opacity: 1; }
+      25.316% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes t1green {
+      0.000% { opacity: 0; }
+      24.810% { opacity: 0; }
+      25.316% { opacity: 1; }
+      99.494% { opacity: 1; }
+      100.000% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes t2skip {
+      0.000% { opacity: 0; }
+      0.000% { opacity: 0; }
+      0.000% { opacity: 1; }
+      40.000% { opacity: 1; }
+      40.506% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes t2red {
+      0.000% { opacity: 0; }
+      40.000% { opacity: 0; }
+      40.506% { opacity: 1; }
+      45.063% { opacity: 1; }
+      45.570% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes t2green {
+      0.000% { opacity: 0; }
+      45.063% { opacity: 0; }
+      45.570% { opacity: 1; }
+      99.494% { opacity: 1; }
+      100.000% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes t3skip {
+      0.000% { opacity: 0; }
+      0.000% { opacity: 0; }
+      0.000% { opacity: 1; }
+      60.253% { opacity: 1; }
+      60.759% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes t3red {
+      0.000% { opacity: 0; }
+      60.253% { opacity: 0; }
+      60.759% { opacity: 1; }
+      65.316% { opacity: 1; }
+      65.823% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes t3green {
+      0.000% { opacity: 0; }
+      65.316% { opacity: 0; }
+      65.823% { opacity: 1; }
+      99.494% { opacity: 1; }
+      100.000% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes finalhl {
+      0.000% { opacity: 0; }
+      80.506% { opacity: 0; }
+      81.013% { opacity: 1; }
+      93.165% { opacity: 1; }
+      93.671% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes cstart {
+      0.000% { opacity: 0; }
+      0.000% { opacity: 0; }
+      0.000% { opacity: 1; }
+      4.557% { opacity: 1; }
+      5.063% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes cm0 {
+      0.000% { opacity: 0; }
+      4.557% { opacity: 0; }
+      5.063% { opacity: 1; }
+      9.620% { opacity: 1; }
+      10.127% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes ct0 {
+      0.000% { opacity: 0; }
+      9.620% { opacity: 0; }
+      10.127% { opacity: 1; }
+      24.810% { opacity: 1; }
+      25.316% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes cm1 {
+      0.000% { opacity: 0; }
+      24.810% { opacity: 0; }
+      25.316% { opacity: 1; }
+      29.873% { opacity: 1; }
+      30.380% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes ct1 {
+      0.000% { opacity: 0; }
+      29.873% { opacity: 0; }
+      30.380% { opacity: 1; }
+      45.063% { opacity: 1; }
+      45.570% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes cm2 {
+      0.000% { opacity: 0; }
+      45.063% { opacity: 0; }
+      45.570% { opacity: 1; }
+      50.127% { opacity: 1; }
+      50.633% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes ct2 {
+      0.000% { opacity: 0; }
+      50.127% { opacity: 0; }
+      50.633% { opacity: 1; }
+      65.316% { opacity: 1; }
+      65.823% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes cm3 {
+      0.000% { opacity: 0; }
+      65.316% { opacity: 0; }
+      65.823% { opacity: 1; }
+      70.380% { opacity: 1; }
+      70.886% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes ct3 {
+      0.000% { opacity: 0; }
+      70.380% { opacity: 0; }
+      70.886% { opacity: 1; }
+      80.506% { opacity: 1; }
+      81.013% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes cfound {
+      0.000% { opacity: 0; }
+      80.506% { opacity: 0; }
+      81.013% { opacity: 1; }
+      86.835% { opacity: 1; }
+      87.342% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    @keyframes cfinal {
+      0.000% { opacity: 0; }
+      86.835% { opacity: 0; }
+      87.342% { opacity: 1; }
+      99.494% { opacity: 1; }
+      100.000% { opacity: 0; }
+      100.000% { opacity: 0; }
+    }
+    .st0 { opacity: 0; animation: st0 23.7s linear infinite; }
+    .st1 { opacity: 0; animation: st1 23.7s linear infinite; }
+    .st2 { opacity: 0; animation: st2 23.7s linear infinite; }
+    .st3 { opacity: 0; animation: st3 23.7s linear infinite; }
+    .t0skip { opacity: 0; }
+    .t0red { opacity: 0; animation: t0red 23.7s linear infinite; }
+    .t0green { opacity: 1; animation: t0green 23.7s linear infinite; }
+    .t1skip { opacity: 0; animation: t1skip 23.7s linear infinite; }
+    .t1red { opacity: 0; animation: t1red 23.7s linear infinite; }
+    .t1green { opacity: 1; animation: t1green 23.7s linear infinite; }
+    .t2skip { opacity: 0; animation: t2skip 23.7s linear infinite; }
+    .t2red { opacity: 0; animation: t2red 23.7s linear infinite; }
+    .t2green { opacity: 1; animation: t2green 23.7s linear infinite; }
+    .t3skip { opacity: 0; animation: t3skip 23.7s linear infinite; }
+    .t3red { opacity: 0; animation: t3red 23.7s linear infinite; }
+    .t3green { opacity: 1; animation: t3green 23.7s linear infinite; }
+    .finalhl { opacity: 0; animation: finalhl 23.7s linear infinite; }
+    .cstart { opacity: 0; animation: cstart 23.7s linear infinite; }
+    .cm0 { opacity: 0; animation: cm0 23.7s linear infinite; }
+    .ct0 { opacity: 0; animation: ct0 23.7s linear infinite; }
+    .cm1 { opacity: 0; animation: cm1 23.7s linear infinite; }
+    .ct1 { opacity: 0; animation: ct1 23.7s linear infinite; }
+    .cm2 { opacity: 0; animation: cm2 23.7s linear infinite; }
+    .ct2 { opacity: 0; animation: ct2 23.7s linear infinite; }
+    .cm3 { opacity: 0; animation: cm3 23.7s linear infinite; }
+    .ct3 { opacity: 0; animation: ct3 23.7s linear infinite; }
+    .cfound { opacity: 0; animation: cfound 23.7s linear infinite; }
+    .cfinal { opacity: 1; animation: cfinal 23.7s linear infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .st0, .st1, .st2, .st3, .t0skip, .t0red, .t0green, .t1skip, .t1red, .t1green, .t2skip, .t2red, .t2green, .t3skip, .t3red, .t3green, .finalhl, .cstart, .cm0, .ct0, .cm1, .ct1, .cm2, .ct2, .cm3, .ct3, .cfound, .cfinal { animation: none; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="head" d="M0 0 L10 5 L0 10 z"/>
+    </marker>
+  </defs>
+
+  <rect class="band" x="0" y="0" width="760" height="545" rx="8"/>
+  <text class="lane" x="195" y="40" text-anchor="middle">THE APPROVED TESTS</text>
+  <text class="lane" x="550" y="40" text-anchor="middle">FOR EACH TEST, IN TURN</text>
+  <text class="s" x="195" y="62" text-anchor="middle">an insurance policy, four behaviors</text>
+
+  <rect class="box row" x="30" y="92" width="330" height="44" rx="8"/>
+  <text class="t" x="46" y="119">cancelling refunds unused months</text>
+  <g class="t0skip"><rect class="chip skipc" x="272" y="103" width="76" height="22" rx="11"/><text class="ct skipt" x="310" y="118" text-anchor="middle">skipped</text></g>
+  <g class="t0red"><rect class="chip redc" x="272" y="103" width="76" height="22" rx="11"/><text class="ct redt" x="310" y="118" text-anchor="middle">failing</text></g>
+  <g class="t0green"><rect class="chip greenc" x="272" y="103" width="76" height="22" rx="11"/><text class="ct greent" x="310" y="118" text-anchor="middle">passing</text></g>
+  <rect class="box row" x="30" y="150" width="330" height="44" rx="8"/>
+  <text class="t" x="46" y="177">a missed payment adds a late fee</text>
+  <g class="t1skip"><rect class="chip skipc" x="272" y="161" width="76" height="22" rx="11"/><text class="ct skipt" x="310" y="176" text-anchor="middle">skipped</text></g>
+  <g class="t1red"><rect class="chip redc" x="272" y="161" width="76" height="22" rx="11"/><text class="ct redt" x="310" y="176" text-anchor="middle">failing</text></g>
+  <g class="t1green"><rect class="chip greenc" x="272" y="161" width="76" height="22" rx="11"/><text class="ct greent" x="310" y="176" text-anchor="middle">passing</text></g>
+  <rect class="box row" x="30" y="208" width="330" height="44" rx="8"/>
+  <text class="t" x="46" y="235">renewing extends the policy a year</text>
+  <g class="t2skip"><rect class="chip skipc" x="272" y="219" width="76" height="22" rx="11"/><text class="ct skipt" x="310" y="234" text-anchor="middle">skipped</text></g>
+  <g class="t2red"><rect class="chip redc" x="272" y="219" width="76" height="22" rx="11"/><text class="ct redt" x="310" y="234" text-anchor="middle">failing</text></g>
+  <g class="t2green"><rect class="chip greenc" x="272" y="219" width="76" height="22" rx="11"/><text class="ct greent" x="310" y="234" text-anchor="middle">passing</text></g>
+  <rect class="box row" x="30" y="266" width="330" height="44" rx="8"/>
+  <text class="t" x="46" y="293">a claim over the limit is refused</text>
+  <g class="t3skip"><rect class="chip skipc" x="272" y="277" width="76" height="22" rx="11"/><text class="ct skipt" x="310" y="292" text-anchor="middle">skipped</text></g>
+  <g class="t3red"><rect class="chip redc" x="272" y="277" width="76" height="22" rx="11"/><text class="ct redt" x="310" y="292" text-anchor="middle">failing</text></g>
+  <g class="t3green"><rect class="chip greenc" x="272" y="277" width="76" height="22" rx="11"/><text class="ct greent" x="310" y="292" text-anchor="middle">passing</text></g>
+
+  <text class="lane" x="195" y="342" text-anchor="middle">THE CODE</text>
+  <rect class="box row" x="30" y="356" width="330" height="174" rx="8"/>
+  <g class="cstart">
+    <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="394" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="401" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="408" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="415" width="26" height="4" rx="2"/>
+    <text class="s" x="344" y="374" text-anchor="end">6 lines</text>
+    <text class="s" x="195" y="516" text-anchor="middle">the code before the change</text>
+  </g>
+  <g class="cm0">
+    <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="394" width="130" height="4" rx="2"/><rect class="bar g" x="64" y="401" width="143" height="4" rx="2"/><rect class="bar g" x="64" y="408" width="195" height="4" rx="2"/><rect class="bar g" x="80" y="415" width="117" height="4" rx="2"/><rect class="bar g" x="64" y="422" width="169" height="4" rx="2"/><rect class="bar g" x="80" y="429" width="91" height="4" rx="2"/><rect class="bar n" x="64" y="436" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="443" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="450" width="26" height="4" rx="2"/>
+    <text class="s" x="344" y="374" text-anchor="end">11 lines</text>
+    <text class="s" x="195" y="516" text-anchor="middle">new code makes the test pass</text>
+  </g>
+  <g class="ct0">
+    <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="394" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="401" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="408" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="415" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="422" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="436" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="443" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="450" width="117" height="4" rx="2"/><rect class="bar n" x="48" y="457" width="26" height="4" rx="2"/>
+    <text class="s" x="344" y="374" text-anchor="end">11 lines</text>
+    <text class="s" x="195" y="516" text-anchor="middle">refactored: the refund gets its own function</text>
+  </g>
+  <g class="cm1">
+    <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="394" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="401" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="408" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="415" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="422" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="436" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="443" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="450" width="117" height="4" rx="2"/><rect class="bar g" x="64" y="457" width="130" height="4" rx="2"/><rect class="bar g" x="80" y="464" width="156" height="4" rx="2"/><rect class="bar g" x="64" y="471" width="65" height="4" rx="2"/><rect class="bar g" x="80" y="478" width="104" height="4" rx="2"/><rect class="bar n" x="48" y="485" width="26" height="4" rx="2"/>
+    <text class="s" x="344" y="374" text-anchor="end">15 lines</text>
+    <text class="s" x="195" y="516" text-anchor="middle">new code makes the test pass</text>
+  </g>
+  <g class="ct1">
+    <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="394" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="401" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="408" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="415" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="422" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="436" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="443" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="450" width="195" height="4" rx="2"/><rect class="bar n" x="48" y="457" width="26" height="4" rx="2"/>
+    <text class="s" x="344" y="374" text-anchor="end">11 lines</text>
+    <text class="s" x="195" y="516" text-anchor="middle">refactored: one rule instead of two branches</text>
+  </g>
+  <g class="cm2">
+    <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar g" x="64" y="394" width="169" height="4" rx="2"/><rect class="bar g" x="80" y="401" width="130" height="4" rx="2"/><rect class="bar g" x="64" y="408" width="65" height="4" rx="2"/><rect class="bar g" x="80" y="415" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="422" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="429" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="436" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="443" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="450" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="464" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="471" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="478" width="195" height="4" rx="2"/><rect class="bar n" x="48" y="485" width="26" height="4" rx="2"/>
+    <text class="s" x="344" y="374" text-anchor="end">15 lines</text>
+    <text class="s" x="195" y="516" text-anchor="middle">new code makes the test pass</text>
+  </g>
+  <g class="ct2">
+    <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="394" width="169" height="4" rx="2"/><rect class="bar n" x="80" y="401" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="408" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="415" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="422" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="429" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="436" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="450" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="457" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="464" width="195" height="4" rx="2"/><rect class="bar n" x="48" y="471" width="26" height="4" rx="2"/>
+    <text class="s" x="344" y="374" text-anchor="end">13 lines</text>
+    <text class="s" x="195" y="516" text-anchor="middle">refactored: the check reads as one line</text>
+  </g>
+  <g class="cm3">
+    <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="394" width="169" height="4" rx="2"/><rect class="bar n" x="80" y="401" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="408" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="415" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="422" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="429" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="436" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="450" width="130" height="4" rx="2"/><rect class="bar g" x="64" y="457" width="143" height="4" rx="2"/><rect class="bar g" x="80" y="464" width="104" height="4" rx="2"/><rect class="bar g" x="64" y="471" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="478" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="485" width="195" height="4" rx="2"/><rect class="bar n" x="48" y="492" width="26" height="4" rx="2"/>
+    <text class="s" x="344" y="374" text-anchor="end">16 lines</text>
+    <text class="s" x="195" y="516" text-anchor="middle">new code makes the test pass</text>
+  </g>
+  <g class="ct3">
+    <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="394" width="169" height="4" rx="2"/><rect class="bar n" x="80" y="401" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="408" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="415" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="422" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="429" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="436" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="450" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="457" width="169" height="4" rx="2"/><rect class="bar n" x="64" y="464" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="471" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="478" width="195" height="4" rx="2"/><rect class="bar n" x="48" y="485" width="26" height="4" rx="2"/>
+    <text class="s" x="344" y="374" text-anchor="end">15 lines</text>
+    <text class="s" x="195" y="516" text-anchor="middle">refactored: the step's code tidied</text>
+  </g>
+  <g class="cfound">
+    <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar o" x="64" y="394" width="169" height="4" rx="2"/><rect class="bar o" x="80" y="401" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="408" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="415" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="422" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="429" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="436" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="450" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="457" width="169" height="4" rx="2"/><rect class="bar o" x="64" y="464" width="156" height="4" rx="2"/><rect class="bar o" x="64" y="471" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="478" width="195" height="4" rx="2"/><rect class="bar n" x="48" y="485" width="26" height="4" rx="2"/>
+    <text class="s" x="344" y="374" text-anchor="end">15 lines</text>
+    <text class="s" x="195" y="516" text-anchor="middle">the final refactor sees one rule written twice</text>
+  </g>
+  <g class="cfinal">
+    <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="394" width="169" height="4" rx="2"/><rect class="bar n" x="64" y="401" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="408" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="415" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="422" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="429" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="443" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="450" width="169" height="4" rx="2"/><rect class="bar n" x="64" y="457" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="464" width="195" height="4" rx="2"/><rect class="bar n" x="48" y="471" width="26" height="4" rx="2"/>
+    <text class="s" x="344" y="374" text-anchor="end">13 lines</text>
+    <text class="s" x="195" y="516" text-anchor="middle">merged into one place, and every test still passes</text>
+  </g>
+
+  <rect class="box fb" x="400" y="80" width="300" height="50" rx="8"/>
+  <rect class="hl st0" x="400" y="80" width="300" height="50" rx="8"/>
+  <text class="h" x="550" y="102" text-anchor="middle">Remove the next test's skip</text>
+  <text class="s" x="550" y="119" text-anchor="middle">it fails: nothing builds it yet</text>
+  <path class="line" marker-end="url(#a)" d="M550 130 V142"/>
+  <rect class="box fb" x="400" y="144" width="300" height="50" rx="8"/>
+  <rect class="hl st1" x="400" y="144" width="300" height="50" rx="8"/>
+  <text class="h" x="550" y="166" text-anchor="middle">Make it pass</text>
+  <text class="s" x="550" y="183" text-anchor="middle">the smallest change that keeps every test passing</text>
+  <path class="line" marker-end="url(#a)" d="M550 194 V206"/>
+  <rect class="box fb" x="400" y="208" width="300" height="50" rx="8"/>
+  <rect class="hl st2" x="400" y="208" width="300" height="50" rx="8"/>
+  <text class="h" x="550" y="230" text-anchor="middle">Refactor</text>
+  <text class="s" x="550" y="247" text-anchor="middle">tidy the code this step touched</text>
+  <path class="line" marker-end="url(#a)" d="M550 258 V270"/>
+  <rect class="box fb" x="400" y="272" width="300" height="50" rx="8"/>
+  <rect class="hl st3" x="400" y="272" width="300" height="50" rx="8"/>
+  <text class="h" x="550" y="294" text-anchor="middle">Close the step</text>
+  <text class="s" x="550" y="311" text-anchor="middle">whole suite and linter must pass</text>
+  <path class="line" marker-end="url(#a)" d="M700 297 H730 V105 H703"/>
+  <text class="s" x="738" y="205" transform="rotate(90 738 205)" text-anchor="middle">next test</text>
+
+  <path class="line" marker-end="url(#a)" d="M550 322 V354"/>
+  <rect class="box finalbox" x="400" y="356" width="300" height="56" rx="8"/>
+  <rect class="finalhl" x="400" y="356" width="300" height="56" rx="8"/>
+  <text class="h" x="550" y="380" text-anchor="middle">Final refactor of the whole change</text>
+  <text class="s" x="550" y="398" text-anchor="middle">a fresh agent, with every test as its safety net</text>
+
+  <rect class="bar n" x="420" y="446" width="34" height="4" rx="2"/>
+  <text class="s" x="464" y="451">existing code</text>
+  <rect class="bar g" x="420" y="468" width="34" height="4" rx="2"/>
+  <text class="s" x="464" y="473">written in this step</text>
+  <rect class="bar o" x="420" y="490" width="34" height="4" rx="2"/>
+  <text class="s" x="464" y="495">one rule in two places</text>
+</svg>

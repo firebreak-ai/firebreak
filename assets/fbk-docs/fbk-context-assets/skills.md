@@ -53,6 +53,18 @@ Use `!`command`` syntax for dynamic context injection — shell commands run bef
 
 Verify any CLI command or script a skill instructs the agent to run (e.g., a named `fbk.py` subcommand) actually exists in the installed tool before publishing the skill. A referenced-but-unimplemented command fails only at invocation time — the agent falls back to manual work, and because nothing at authoring time catches the dead reference, the gap can persist across multiple skills unnoticed.
 
+## Measuring Effect
+
+Before writing a skill, decide how its effect will be measured, and record it in `EVAL.md` beside the skill: what the skill should change in the result, and what comparison would show it. The usual comparison is the same task run with and without the skill, or before and after an edit to it.
+
+Measure the result the skill exists to improve (the code, the document, the mistakes caught) in preference to the process (steps followed, files produced).
+
+Rerun the measure when the skill changes and when the model changes. A skill that helped one model can hold back the next.
+
+When no direct measure is practical, record that, and name the closest observation available.
+
+`EVAL.md` holds the method only. Results go where the project keeps its evaluation records.
+
 ## Scope
 
 Global skills (`~/.claude/skills/`) are available in all projects for that user. A skill that is only relevant to one project belongs at project level (`.claude/skills/`). Apply the Necessity Test more strictly at global scope.

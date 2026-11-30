@@ -1,0 +1,5 @@
+`request.md` in this folder asks for a change to the program in this folder. Your job here is the requirements only: leave the program and its tests as they are.
+
+The operator, who wrote the request, is away from this session and answers questions through a command. Run `ASKCMD "<your question>"`; it prints the answer, which can take a minute. The operator cannot be shown files, and approves your list in advance.
+
+Find out what the operator wants, then write the requirements as behavioral acceptance tests in given/when/then form. Group them under the rule each one shows, in the operator's words. Give every example concrete values. Leave untested what the operator has no preference about. Write them to `requirements.md` in this folder, then stop.

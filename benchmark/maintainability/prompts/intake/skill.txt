@@ -1,0 +1,7 @@
+`request.md` in this folder asks for a change to the program in this folder. Your job here is the requirements only: leave the program and its tests as they are.
+
+The operator, who wrote the request, is away from this session and answers questions through a command. Run `ASKCMD "<your question>"`; it prints the answer, which can take a minute. The operator cannot be shown files, and approves your list in advance.
+
+Read the request and any code it touches. Work out what the operator wants the software to do. Propose what is obvious or likely from the request, marked as your proposal. Ask only for what the operator must decide, and ask about anything that contradicts itself or the existing behavior. Stop when you could write every test without guessing; if the operator cannot answer something yet, leave that part out and say so.
+
+Write the result as a list of rules in the operator's words. Under each, give examples as given/when/then with concrete values, enough to catch a plausible wrong implementation. Each example states any policy or setting it depends on. Write the list to `requirements.md` in this folder, then stop.

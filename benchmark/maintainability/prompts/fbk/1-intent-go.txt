@@ -1,0 +1,5 @@
+Use the fbk-intent skill to start the intent phase for a new unit named UNIT (pass the unit name as its argument).
+
+Operator request: PREAMBLE Its whole text is the request. The project is a Go module; keep it. Tests are run with `go test ./...`, and the linter is `golangci-lint run ./...`.
+
+For any question this request does not settle, use your own recommendation and record it. Close intent, then stop.
