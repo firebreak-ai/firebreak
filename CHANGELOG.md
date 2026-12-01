@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.7.3]
+
 ## [0.7.2]
 
 0.7.2 renames the main workflow so its names say what it is for. It behaves as before.
