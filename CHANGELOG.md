@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.2]
+
+0.7.2 renames the main workflow so its names say what it is for. It behaves as before.
+
+### Changed
+
+- **`/fbk-testplan` is now `/fbk-build`,** the build workflow's entry point. Its script `fbk-scripts/testplan.py` is now `fbk-scripts/fbk.py`, the build workflow's control script, with the same commands, and its guides moved from `fbk-docs/testplan/` to `fbk-docs/build/`. An upgrade removes the old names; nothing answers to them afterwards.
+- **A plan keeps its files in `.fbk/build/`** in the project, in place of `.fbk/testplan/`. A project that has only the old folder carries on with it, and `fbk.py` asks the operator to rename it; a later release stops reading the old name.
+
 ## [0.7.1]
 
 0.7.1 removes the 0.6.0 workflow, which 0.7.0 kept installed but superseded. What stays behaves as before, apart from one small addition to cross-model review and a few fixes to the test-cleanup kit runner and the installer.

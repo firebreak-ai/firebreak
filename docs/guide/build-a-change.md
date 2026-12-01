@@ -1,6 +1,6 @@
 # Building a change
 
-`/fbk-testplan` builds one change to your project. You describe what you want, answer some questions, and approve a list of behaviors. Each behavior becomes a test, and the code is written to pass those tests one at a time, then refactored. This page goes through it in more detail than the [README](../../README.md).
+`/fbk-build` builds one change to your project. You describe what you want, answer some questions, and approve a list of behaviors. Each behavior becomes a test, and the code is written to pass those tests one at a time, then refactored. This page goes through it in more detail than the [README](../../README.md).
 
 ## Before you start
 
@@ -10,7 +10,7 @@ Any language and test framework works. Firebreak keeps its plan in comments in y
 
 ## Starting
 
-Type `/fbk-testplan` and say what you want, in your own words. Firebreak keeps your request word for word and checks the plan against it later.
+Type `/fbk-build` and say what you want, in your own words. Firebreak keeps your request word for word and checks the plan against it later.
 
 It then asks how to build:
 
@@ -86,6 +86,6 @@ Each plan keeps a running log of what helped and what got in the way: when you c
 
 ## Where things live
 
-Everything for a plan - your request, your answers, the retrospective - lives in `.fbk/testplan/` in your project, and Firebreak tells git to ignore that folder. What stays in your code is the `fbk:acceptance` labels in your test files.
+Everything for a plan - your request, your answers, the retrospective - lives in `.fbk/build/` in your project, and Firebreak tells git to ignore that folder. What stays in your code is the `fbk:acceptance` labels in your test files.
 
 One project folder holds one plan at a time. If you ask for something new while a plan is open, Firebreak tells you what the open plan is and asks whether to continue it, drop it, or build the new request in a separate git worktree.

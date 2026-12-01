@@ -55,7 +55,7 @@ its name reflects that scope.
 ## Maintaining the suite
 
 Keep tests beside their existing subsystem filename families; the runner owns the
-report grouping. The test-list tool, cross-model review, installation and
+report grouping. The build workflow's script, cross-model review, installation and
 reporting have separate groups. Installer behavior includes both Python confinement/migration cases and
 shell lifecycle suites. Test identities stay stable for imports and mutation targets.
 

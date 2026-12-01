@@ -1,4 +1,4 @@
-"""testplan.py: the test files are the plan, in any language.
+"""fbk.py: the test files are the plan, in any language.
 
 A change is planned as tests that each carry a plan mark: a block of comment lines above the test, starting
 `fbk:planned`, that states the rule, its examples and where they come from. This tool finds those marks as text,
@@ -11,7 +11,7 @@ test framework's own way of skipping, and removes the skip when this tool names 
 
 When a plan finishes, each `fbk:planned` mark becomes `fbk:acceptance`: the lasting label of a behavioural
 acceptance test, which later plans leave alone.
-State lives in `.fbk/testplan/` at the project root, beside the plan's retrospective: a summary and a log the
+State lives in `.fbk/build/` at the project root, beside the plan's retrospective: a summary and a log the
 session keeps, to which this tool adds each refusal and, at the finish, facts read from the session logs.
 Standard library only.
 """
@@ -29,7 +29,8 @@ import sys
 
 import session_logs
 
-STATE_DIR = ".fbk/testplan"
+STATE_DIR = ".fbk/build"
+OLD_STATE_DIR = ".fbk/testplan"  # the folder before 0.7.2; read until a later release drops it
 ACTIONS = ("add", "change", "remove", "protect")
 STEPPED = ("add", "change")  # held back until the implementer reaches them
 FIELDS = ("test", "action", "rule", "example", "source", "owner", "new_owner", "was", "reason", "skeleton")
@@ -54,7 +55,7 @@ def load(root):
     try:
         return json.loads(state_path(root).read_text())
     except OSError:
-        raise Refused(f"No plan here: run `testplan.py init --request <file>` in the project root ({root}).") from None
+        raise Refused(f"No plan here: run `fbk.py init --request <file>` in the project root ({root}).") from None
 
 
 def save(root, state):
@@ -76,7 +77,7 @@ def log_refusal(root, command, refusal):
     path = retrospective_path(root)
     if path.is_file():
         with path.open("a") as log:
-            log.write(f"- {now()} `testplan.py {command}` refused: {str(refusal).splitlines()[0]}\n")
+            log.write(f"- {now()} `fbk.py {command}` refused: {str(refusal).splitlines()[0]}\n")
 
 
 def close_retrospective(root, state, stamp):
@@ -84,7 +85,7 @@ def close_retrospective(root, state, stamp):
     path = retrospective_path(root)
     text = path.read_text() if path.is_file() else RETROSPECTIVE
     facts = session_logs.session_facts(root, state["started"], state["finished"])
-    path.write_text(text.rstrip("\n") + "\n\n## Session facts\n\nRead from the Claude Code session logs by `testplan.py finish`.\n\n"
+    path.write_text(text.rstrip("\n") + "\n\n## Session facts\n\nRead from the Claude Code session logs by `fbk.py finish`.\n\n"
                     + "\n".join(facts) + "\n")
     path.rename(root / STATE_DIR / f"finished-{stamp}-retrospective.md")
 
@@ -188,7 +189,7 @@ def source_problem(entry, request, state):
     if kind == "answer" and body.isdigit():
         if 1 <= int(body) <= len(state["answers"]):
             return None
-        return f"its `source` names answer {body}, which is not recorded (see `testplan.py answer`)"
+        return f"its `source` names answer {body}, which is not recorded (see `fbk.py answer`)"
     return "needs `source`: `request: <exact words from the request>` or `answer: <number>`"
 
 
@@ -263,7 +264,7 @@ def find_task(entries, number):
     for task in tasks(entries):
         if task["number"] == number:
             return task
-    raise Refused(f"No task {number}; `testplan.py tasks` lists them.")
+    raise Refused(f"No task {number}; `fbk.py tasks` lists them.")
 
 
 # ---------- checks ----------
@@ -305,7 +306,7 @@ def require_plan_unchanged(state, entries, problems):
     if problems:
         raise Refused("The plan no longer reads cleanly:\n" + "\n".join(f"- {p}" for p in problems))
     if not state.get("approved"):
-        raise Refused("The operator has not approved the plan (`testplan.py plan`, then `approve`).")
+        raise Refused("The operator has not approved the plan (`fbk.py plan`, then `approve`).")
     if fingerprint(entries) != state["approved"]["fingerprint"]:
         raise Refused(
             "The plan differs from the one the operator approved: a mark was added, dropped or changed. "
@@ -317,7 +318,7 @@ def require_lock(root, state, entries):
     if state["bodies"] != "author" or state.get("removing"):
         return
     if not state.get("locked"):
-        raise Refused("The tests are not locked yet: write and review the test bodies, then run `testplan.py lock`.")
+        raise Refused("The tests are not locked yet: write and review the test bodies, then run `fbk.py lock`.")
     changed = [name for name in state["locked"]
                if not (root / name).is_file() or not only_text_removed((root / name).read_text(), locked_copy(root, name).read_text())]
     if changed:
@@ -333,7 +334,7 @@ def require_lock(root, state, entries):
 def cmd_init(root, args):
     folder = root / STATE_DIR
     if state_path(root).exists():
-        raise Refused(f"A plan already exists in {folder}; `testplan.py finish` ends it.")
+        raise Refused(f"A plan already exists in {folder}; `fbk.py finish` ends it.")
     if args.session == "one" and args.bodies == "author":
         raise Refused("One session doing all the work writes each test body at its step: use `--bodies implementer`, or leave `--bodies` out.")
     request = pathlib.Path(args.request).read_text()
@@ -469,7 +470,7 @@ def cmd_approve(root, args):
     state.pop("locked", None)
     state.pop("removing", None)
     save(root, state)
-    follow = "write and review the test bodies, then `testplan.py lock`" if state["bodies"] == "author" else "`testplan.py tasks`"
+    follow = "write and review the test bodies, then `fbk.py lock`" if state["bodies"] == "author" else "`fbk.py tasks`"
     if state["on"]:
         follow = follow.replace("the test bodies", "the bodies of the added and changed tests") + "; task numbers may have moved"
     print(f"Approved: {len(entries)} tests. Next: {follow}.")
@@ -487,7 +488,7 @@ def require_reached_unchanged(state, entries):
 def cmd_lock(root, args):
     state = load(root)
     if state["bodies"] != "author":
-        raise Refused("This plan has the implementer write each test body, so there is no lock; go to `testplan.py tasks`.")
+        raise Refused("This plan has the implementer write each test body, so there is no lock; go to `fbk.py tasks`.")
     entries, problems = read_plan(root, state)
     require_plan_unchanged(state, entries, problems)
     require_green(root, state, "with the planned tests skipped")
@@ -497,7 +498,7 @@ def cmd_lock(root, args):
         copy.parent.mkdir(parents=True, exist_ok=True)
         copy.write_text((root / name).read_text())
     save(root, state)
-    print(f"Locked {len(state['locked'])} test files. Next: `testplan.py tasks`.")
+    print(f"Locked {len(state['locked'])} test files. Next: `fbk.py tasks`.")
 
 
 def cmd_tasks(root, args):
@@ -531,7 +532,7 @@ def cmd_brief(root, args):
     print("\n## Who owns what in this change")
     for owner, rules in owners.items():
         print(f"- `{owner}`: {'; '.join(dict.fromkeys(rules))}")
-    print(f"\nGet the first test with `testplan.py next {task['number']}`.")
+    print(f"\nGet the first test with `fbk.py next {task['number']}`.")
 
 
 def close_step(root, state, task, open_step, review, when):
@@ -630,6 +631,16 @@ def cmd_finish(root, args):
           else "Finished: every planned test has had its turn, the suite passes, and each plan mark is now an `fbk:acceptance` label.")
 
 
+def use_folder_from_before_0_7_2(root):
+    """Carry on with plans kept in the old folder, and ask the operator to rename it rather than moving their files."""
+    global STATE_DIR
+    if not (root / STATE_DIR).exists() and (root / OLD_STATE_DIR).is_dir():
+        STATE_DIR = OLD_STATE_DIR
+        print(f"Note: this project's plans are in {OLD_STATE_DIR}/, the folder Firebreak used before 0.7.2. "
+              f"Rename it to .fbk/build/ (`mv {OLD_STATE_DIR} .fbk/build`); a later release stops reading the old name.",
+              file=sys.stderr)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", default=".", help="project root (default: current folder)")
@@ -666,10 +677,12 @@ def main(argv=None):
     p = sub.add_parser("finish", help="end the plan")
     p.add_argument("--abandon", action="store_true", help="drop the plan without the closing checks")
     args = parser.parse_args(argv)
+    root = pathlib.Path(args.root).resolve()
+    use_folder_from_before_0_7_2(root)
     try:
-        globals()[f"cmd_{args.command}"](pathlib.Path(args.root).resolve(), args)
+        globals()[f"cmd_{args.command}"](root, args)
     except Refused as refusal:
-        log_refusal(pathlib.Path(args.root).resolve(), args.command, refusal)
+        log_refusal(root, args.command, refusal)
         print(f"Refused: {refusal}", file=sys.stderr)
         return 1
     return 0

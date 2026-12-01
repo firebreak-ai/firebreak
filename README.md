@@ -24,7 +24,7 @@ Restart Claude Code afterwards. Run the installer again to upgrade. Add `--dry-r
 
 ## Build a change
 
-Type `/fbk-testplan` in Claude Code and say what you want. The diagram shows what happens next, and who does it.
+Type `/fbk-build` in Claude Code and say what you want. The diagram shows what happens next, and who does it.
 
 <p align="center"><img src="docs/images/build-flow.svg" alt="You say what you want, answer interview questions and approve a list of behaviors, each shown by examples. After the approval Firebreak builds one test at a time with a refactor after each, refactors the whole change and reports." width="760"></p>
 
@@ -88,7 +88,7 @@ Two are for code you already have. [Working on existing code](docs/guide/existin
 - `/fbk-refactor` restructures one module without changing what it does. It first checks that the module's tests would catch a mistake.
 - `/fbk-test-cleanup` replaces a cluttered or weak test suite with fewer, plainer tests, and scores the new suite against deliberately broken versions of the code, so the tests check behavior rather than one way of writing it.
 
-If you make a change without `/fbk-testplan`, these two give you behavioral acceptance tests and a maintainability refactor after the fact.
+If you make a change without `/fbk-build`, these two give you behavioral acceptance tests and a maintainability refactor after the fact.
 
 [Other tools](docs/guide/other-tools.md) says what the rest do.
 
@@ -126,7 +126,7 @@ The benchmark kit and its method are in [`benchmark/maintainability`](benchmark/
 
 Up to 0.7.0, Firebreak also installed the 0.6.0 workflow: five phase skills (intent, design, spec, breakdown and implementation), spec review, and seven on-request skills (code review, fresh eyes, quality scan, test review, doc reconcile, council and improve), all driven by hook scripts. It cost more time and money than its results justified, as the evaluation above shows, and it added complexity and scope creep. 0.7.1 removes it, leaving one way to build and the standalone skills above. Cross-model review, grilling and context asset authoring are the pieces of the old set that stay.
 
-Some of what was removed may come back, reworked and evaluated first: design, as a skill for architecture; code review; and improve, reading the retrospectives `/fbk-testplan` keeps. To install the last release with the old workflow, set `FIREBREAK_GITHUB_BRANCH=v0.7.0` before running the installer.
+Some of what was removed may come back, reworked and evaluated first: design, as a skill for architecture; code review; and improve, reading the retrospectives `/fbk-build` keeps. To install the last release with the old workflow, set `FIREBREAK_GITHUB_BRANCH=v0.7.0` before running the installer.
 
 ## Documentation and feedback
 

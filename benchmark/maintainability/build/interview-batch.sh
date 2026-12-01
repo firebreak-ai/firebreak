@@ -9,7 +9,7 @@
 # and is named <cond>-<level>-chain-<n>. When ARMS is set, each name starts with its arm. A checkpoint's request is the
 # usual prompt wording around local/interview/cp<N>/request-<level>.md and interface.md: names and shapes, with the
 # rules left out.
-#   floor      no operator: the session takes its own recommendation wherever it would ask (prompts/fbk-testplan/build.txt)
+#   floor      no operator: the session takes its own recommendation wherever it would ask (prompts/<build skill>/build.txt)
 #   interview  the session asks through a command; build/operator-server.py answers from that checkpoint's full
 #              specification with local/interview/operator-brief.md, and logs every question and answer to
 #              <run>/operator-cp<N>.jsonl
@@ -60,7 +60,7 @@ for n in $(seq "${RUNS:-3}"); do for unit in "${UNITS[@]}"; do for cond in ${CON
     [ "$cond" = interview ] || continue; port=$((port+1))
     printf '#!/usr/bin/env bash\n[ -n "$*" ] || { echo "usage: ask-operator \\"<question>\\"" >&2; exit 2; }\nprintf "%%s" "$*" | curl -sS --max-time 660 --data-binary @- http://127.0.0.1:%s/\necho\n' "$port" > "$t/ask-operator-cp$cp"; chmod 755 "$t/ask-operator-cp$cp"
     python3 "$K/build/operator-server.py" "$port" "${SPEC[$cp]}" "$IV/operator-brief.md" "$t/operator-cp$cp.jsonl" < /dev/null > "$t/server-cp$cp.err" 2>&1 & SERVERS+=($!); disown
-    sed "s|ASKCMD|$t/ask-operator-cp$cp|" "$K/prompts/fbk-testplan/$ASKT" > "$t/ask/cp$cp.txt"
+    sed "s|ASKCMD|$t/ask-operator-cp$cp|" "$K/prompts/$(build_skill "$FBK_ASSETS")/$ASKT" > "$t/ask/cp$cp.txt"
   done
 done; done; done; done
 sleep 2; rm -f "$TOOLS"/spec-*-$$.md  # the servers hold the specifications in memory from here on

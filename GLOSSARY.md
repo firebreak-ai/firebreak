@@ -71,17 +71,23 @@ Every term used in firebreak artifacts shapes downstream agent behavior. Mislead
 
 **LLM priors activated**: "Scoring" suggests a numeric grade; the kit gives a pass or fail per change, not a score. "Kit" suggests reusable tooling; it is rebuilt when the production code changes.
 
+### build workflow
+
+**Definition**: Firebreak's way to build a change, started with `/fbk-build` and driven by `fbk.py`: an interview, a plain-language list of behaviours the operator approves, one behavioural acceptance test per behaviour, then the code built against those tests one at a time with a refactor after each. It is Firebreak's form of spec-driven development (SDD): the approved list and the tests made from it are the spec, and the tests stay as its lasting record. Called the test-list flow up to 0.7.1.
+
+**LLM priors activated**: "Build" suggests compiling or a CI build step, and "spec-driven development" suggests a long written specification document. Risk: read as either; the spec here is the approved list and its tests, and no separate specification document is kept.
+
 ### behavioural acceptance test
 
-**Definition**: A test of one behaviour the operator approved, checked through examples of its rule in terms the operator could read: given a starting state, when something happens, then an observable result. The examples show the rule's boundaries and a typical case or two. It goes through the real interface of the function or module that owns the rule and asserts only what the examples state. In the test-list flow these tests are the plan for a change and its lasting record.
+**Definition**: A test of one behaviour the operator approved, checked through examples of its rule in terms the operator could read: given a starting state, when something happens, then an observable result. The examples show the rule's boundaries and a typical case or two. It goes through the real interface of the function or module that owns the rule and asserts only what the examples state. In the build workflow these tests are the plan for a change and its lasting record.
 
 **LLM priors activated**: "Acceptance test" suggests a slow end-to-end test through the user interface. Risk: read as a test level; it names what the test is evidence of, an approved behaviour, and most are fast tests of one owner.
 
 ### plan mark
 
-**Definition**: The block of comment lines, in the language's own comment style, that starts `fbk:planned` and sits directly above a planned test. It gives the test's name, its rule, one `example` line for each example the test checks, the source in the request or a recorded answer, the owner, and the action (`add`, `change`, `remove` or `protect`). `testplan.py` reads plan marks as text and fingerprints them at approval.
+**Definition**: The block of comment lines, in the language's own comment style, that starts `fbk:planned` and sits directly above a planned test. It gives the test's name, its rule, one `example` line for each example the test checks, the source in the request or a recorded answer, the owner, and the action (`add`, `change`, `remove` or `protect`). `fbk.py` reads plan marks as text and fingerprints them at approval.
 
-**LLM priors activated**: "Mark" suggests a test-framework marker or decorator. Risk: read as something the test runner interprets; a plan mark is a comment that only `testplan.py` and readers use.
+**LLM priors activated**: "Mark" suggests a test-framework marker or decorator. Risk: read as something the test runner interprets; a plan mark is a comment that only `fbk.py` and readers use.
 
 ### acceptance label
 

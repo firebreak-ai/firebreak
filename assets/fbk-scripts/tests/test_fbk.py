@@ -1,4 +1,4 @@
-"""The test-list tool, driven as an agent drives it: through its commands, in a project that is not Python.
+"""The build workflow's script, fbk.py, driven as an agent drives it: through its commands, in a project that is not Python.
 
 The project under test is a shell program with a shell test file. A test is one `check` line; a planned test is
 held back by the word `skip` in front of it, which stands for a test framework's own way of skipping.
@@ -16,7 +16,7 @@ import sys
 
 import pytest
 
-TOOL = __file__.replace("tests/test_testplan.py", "testplan.py")
+TOOL = __file__.replace("tests/test_fbk.py", "fbk.py")
 CHECK = "sh tests/app_test.sh"
 FILE = "tests/app_test.sh"
 
@@ -154,7 +154,7 @@ class Project:
     def __init__(self, root):
         self.root = root
         self.removal = True  # whether the plan marks a test for removal
-        self.folder = root / ".fbk" / "testplan"
+        self.folder = root / ".fbk" / "build"
         (root / "tests").mkdir(parents=True)
         self.app(APP)
         self.tests(EXISTING)
@@ -386,7 +386,7 @@ def test_approve_refuses_a_plan_with_no_marks(project):
 # ---------- starting a plan ----------
 
 def test_init_keeps_a_retrospective_already_there(project):
-    project.tests("# Retrospective\n\n## Summary\n\nwritten before the plan\n\n## Log\n", ".fbk/testplan/retrospective.md")
+    project.tests("# Retrospective\n\n## Summary\n\nwritten before the plan\n\n## Log\n", ".fbk/build/retrospective.md")
     project.init()
     assert "written before the plan" in project.retrospective()
 
@@ -394,6 +394,21 @@ def test_init_keeps_a_retrospective_already_there(project):
 def test_init_refuses_while_a_plan_is_open(project):
     project.init()
     project.refused("init", "--request", str(project.root / "request.md"), "--check", CHECK)
+
+
+def test_a_plan_in_the_folder_used_before_0_7_2_carries_on_and_the_operator_is_told_to_rename_it(project):
+    status = project.init().status()
+    old = project.root / ".fbk" / "testplan"
+    project.folder.rename(old)
+
+    done = project.run("status")
+    project.ok("answer", "Who is greeted?", "Everyone")
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == status
+    assert ".fbk/testplan" in done.stderr and ".fbk/build" in done.stderr
+    assert "Everyone" in json.dumps(json.loads((old / "plan.json").read_text()))
+    assert not project.folder.exists()
 
 
 def test_one_session_cannot_have_bodies_written_by_a_separate_author(project):

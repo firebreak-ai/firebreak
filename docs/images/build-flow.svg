@@ -38,7 +38,7 @@
   <!-- You: say what you want -->
   <rect class="box you" x="40" y="46" width="300" height="56" rx="8"/>
   <text class="h" x="190" y="70" text-anchor="middle">Say what you want</text>
-  <text class="s" x="190" y="89" text-anchor="middle">/fbk-testplan, then one change in your own words</text>
+  <text class="s" x="190" y="89" text-anchor="middle">/fbk-build, then one change in your own words</text>
   <path class="line" marker-end="url(#a)" d="M340 74 H570 V128"/>
 
   <!-- Interview -->
