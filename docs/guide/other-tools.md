@@ -1,14 +1,14 @@
 # Other tools
 
-These skills run when you ask for them. None has had its own evaluation yet, so treat what they tell you as advice rather than verdicts.
+These skills run when you ask for them, on their own or in the middle of other work.
 
 ## `/fbk-cross-model-review`
 
 A second opinion from a different AI model, which reads a document or a code change cold and reports what it thinks was missed.
 
 - **Use it on:** a document, or with no argument, the current code change.
-- **Setup:** it runs the other model through the Codex CLI, and a project opts in with a `cross_model_review` section in `.claude/automation/config.yml`. Without that it stops and says so.
-- **You get:** candidate findings, sorted by severity. They're one model's opinion, not checked facts.
+- **Setup:** it runs OpenAI's [Codex CLI](https://github.com/openai/codex) without an interactive session, so Codex must be installed and logged in. A project opts in with a `cross_model_review` section in `.claude/automation/config.yml`; without it, the skill stops and says so.
+- **You get:** findings sorted by severity, for you to weigh and act on.
 
 ## `/fbk-grilling`
 
@@ -23,7 +23,3 @@ Guidance for writing the files that shape what Claude does: skills, rules, agent
 
 - **Use it on:** a skill or instruction file you're writing or reviewing.
 - **You get:** the asset written or checked against Firebreak's authoring principles.
-
-## Removed in 0.7.1
-
-The other review skills, council and improve came from the 0.6.0 workflow and were removed with it. They're in git history, and the `v0.7.0` tag still has them. Design (as a way to think about architecture), code review and improve are the first candidates to come back, reworked and evaluated.

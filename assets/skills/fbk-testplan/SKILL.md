@@ -1,9 +1,14 @@
 ---
 name: fbk-testplan
 description: >-
-  Build a change with the test files as its plan: turn a request into
-  behavioural acceptance tests the operator approves, then build against them
-  one test at a time. Use when the human invokes /fbk-testplan.
+  Firebreak's workflow for building a change: interview the operator, agree a
+  plain-language list of behaviours, turn each into a behavioural acceptance
+  test the operator approves, then build against the tests one at a time. Use
+  when the human wants to start work that changes what the code does, such as
+  a new feature or a change to existing behaviour: for example "let's start a
+  new feature", "help me change how this works", "help me modify this
+  behavior" or "let's kick off a new Firebreak workflow", or invokes
+  /fbk-testplan.
 argument-hint: "[request, or path to a file holding it]"
 # Source: the interview and test list are adapted from EXACT Coding's example-mapping and test-list skills (MIT) — https://github.com/marcoemrich/agentic_coding_lab — which build on Matt Wynne's Example Mapping.
 ---
