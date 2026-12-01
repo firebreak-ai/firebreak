@@ -140,6 +140,9 @@ fi
   config and uses them when calling the external model — do not hard-code a model name in
   the prompt. Proceed to gather the target.
 
+The `cross_model_review` block may also set `timeout_seconds` (default 600) to give
+long reviews more time.
+
 Once the target is gathered and the prompt written, invoke the runner:
 
 ```bash

@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -34,8 +35,13 @@ def _timestamp() -> str:
     """Return a YYYY-MM-DD-HHMMSS timestamp string used to name report files.
 
     Exposed as a module-level function so tests can patch it to control
-    filenames deterministically.
+    filenames deterministically. The FBK_CROSS_REVIEW_TIMESTAMP environment
+    variable, when set, replaces the current time so a test can make two runs
+    share a name.
     """
+    fixed = os.environ.get("FBK_CROSS_REVIEW_TIMESTAMP")
+    if fixed:
+        return _safe_segment(fixed)
     return datetime.now().strftime("%Y-%m-%d-%H%M%S")
 
 
@@ -46,6 +52,7 @@ def _timestamp() -> str:
 _CONFIG_REL = os.path.join(".claude", "automation", "config.yml")
 _AUTH_MARKERS = ("401", "unauthorized", "not logged in", "login")
 _SAFE_CHAR = re.compile(r"[^A-Za-z0-9._-]")
+_DEFAULT_TIMEOUT_SECONDS = 600
 
 
 def _safe_segment(value: str) -> str:
@@ -109,6 +116,60 @@ def _failed(cause: str) -> dict:
 
 def _success(report_path: str) -> dict:
     return _result("success", report_path=report_path)
+
+
+def _timeout_setting(cr_cfg: dict) -> int | None:
+    """Return the Codex time limit in seconds, or None when the configured value
+    is not a whole number greater than zero (a boolean is not a number)."""
+    value = cr_cfg.get("timeout_seconds", _DEFAULT_TIMEOUT_SECONDS)
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        return None
+    return value
+
+
+def _run_in_own_session(argv: list[str], prompt_text: str, timeout: int) -> subprocess.CompletedProcess:
+    """Run argv in its own process group; on timeout kill the whole group, so
+    neither Codex nor anything it started outlives the runner."""
+    proc = subprocess.Popen(
+        argv,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",  # non-UTF-8 stdout/stderr must not raise during decode
+        start_new_session=True,
+        shell=False,
+    )
+    try:
+        stdout, stderr = proc.communicate(prompt_text, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        stdout, stderr = proc.communicate()
+        raise subprocess.TimeoutExpired(argv, timeout, output=stdout, stderr=stderr) from None
+    return subprocess.CompletedProcess(argv, proc.returncode, stdout, stderr)
+
+
+def _invoke_codex(
+    argv: list[str], prompt_text: str, timeout: int
+) -> tuple[subprocess.CompletedProcess | None, str | None]:
+    """Run Codex. Returns (completed_process, None), or (None, cause) when Codex
+    timed out or could not be run."""
+    try:
+        return _run_in_own_session(argv, prompt_text, timeout), None
+    except subprocess.TimeoutExpired as exc:
+        cause = f"codex invocation timeout: exceeded {timeout} seconds"
+        # A timeout is a failed run; honor the auth-marker enrichment contract on
+        # whatever Codex emitted before it hung.
+        if _has_auth_marker(f"{exc.stdout or ''}{exc.stderr or ''}"):
+            cause += ". Run `codex login` to re-authenticate the Codex CLI, then retry."
+        return None, cause
+    except OSError as exc:
+        return None, f"failed to launch codex: {exc}"
+    except Exception as exc:  # noqa: BLE001 — backstop: caller must still remove its temp file
+        return None, f"codex invocation error: {exc}"
 
 
 def _unique_report_path(report_dir: Path, stem: str) -> Path:
@@ -185,6 +246,10 @@ def _run_cross_review(
     if not re.fullmatch(r"[A-Za-z0-9._-]+", str(effort)):
         return _failed("invalid effort value: only letters, digits, '.', '_', '-' are allowed")
 
+    timeout = _timeout_setting(cr_cfg)
+    if timeout is None:
+        return _failed("invalid timeout_seconds: must be a whole number of seconds greater than zero")
+
     # Resolve prompt file: CLI arg only (config does not supply this per IF-D-01)
     if not prompt_file:
         return _failed("missing required argument: --prompt-file")
@@ -240,42 +305,13 @@ def _run_cross_review(
         "-",
     ]
 
-    try:
-        proc = subprocess.run(
-            argv,
-            input=prompt_text,
-            capture_output=True,
-            text=True,
-            errors="replace",  # non-UTF-8 stdout/stderr must not raise during decode
-            timeout=600,
-            check=False,
-            shell=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        # Clean up the empty temp file before returning
+    proc, run_error = _invoke_codex(argv, prompt_text, timeout)
+    if proc is None:
         try:
             os.remove(temp_out)
         except OSError:
             pass
-        cause = "codex invocation timeout: exceeded 600 seconds"
-        # A timeout is a failed run; honor the auth-marker enrichment contract on
-        # whatever Codex emitted before it hung.
-        captured = f"{exc.stdout or ''}{exc.stderr or ''}"
-        if _has_auth_marker(captured):
-            cause += ". Run `codex login` to re-authenticate the Codex CLI, then retry."
-        return _failed(cause)
-    except OSError as exc:
-        try:
-            os.remove(temp_out)
-        except OSError:
-            pass
-        return _failed(f"failed to launch codex: {exc}")
-    except Exception as exc:  # noqa: BLE001 — backstop: must not leave temp_out behind
-        try:
-            os.remove(temp_out)
-        except OSError:
-            pass
-        return _failed(f"codex invocation error: {exc}")
+        return _failed(run_error or "codex invocation error")
 
     # --- 6. Adjudicate outcome ---
     out_content = ""

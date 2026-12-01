@@ -2,7 +2,11 @@
 
 ## [0.7.1]
 
-0.7.1 removes the 0.6.0 workflow, which 0.7.0 kept installed but superseded. Nothing that stays changes how it behaves.
+0.7.1 removes the 0.6.0 workflow, which 0.7.0 kept installed but superseded. What stays behaves as before, apart from one small addition to cross-model review.
+
+### Added
+
+- **Cross-model review takes an optional `timeout_seconds`** in its `cross_model_review` config block, 600 when absent, to give long reviews more time. On a timeout it now stops Codex and everything Codex started.
 
 ### Removed
 
