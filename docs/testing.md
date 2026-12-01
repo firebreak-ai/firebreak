@@ -47,7 +47,8 @@ Shell command evidence includes the command, working directory, exit status,
 stdout, and stderr. Terminal excerpts are bounded; the files preserve full output.
 Successful scratch is removed. Failed scratch remains until explicitly deleted.
 
-CI uses the same runner, publishes the Markdown summary on the job, and uploads
+CI also runs `claude plugin validate assets --strict` and `claude plugin validate .` with a pinned Claude Code, which
+needs no login. CI uses the same runner, publishes the Markdown summary on the job, and uploads
 reports including hidden fixture files. The Python job includes integration tests;
 its name reflects that scope.
 

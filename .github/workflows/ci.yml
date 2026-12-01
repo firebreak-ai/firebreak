@@ -52,3 +52,21 @@ jobs:
           name: lint-reports
           path: test-results/
           include-hidden-files: true
+
+  plugin-validate:
+    name: Plugin Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@2.1.334
+
+      - name: Validate the plugin and the marketplace
+        run: |
+          claude plugin validate assets --strict
+          claude plugin validate .
