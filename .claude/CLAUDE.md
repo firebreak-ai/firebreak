@@ -6,9 +6,9 @@ Maintainability is the relative cost of future changes, bug fixes and feature wo
 
 Every change in this repo serves that purpose. Judge each proposal, result and recommendation by what it does for correctness and for the cost of future changes.
 
-## Working on the 0.7.1 branch
+## Working on the 0.7.2 branch
 
-`docs/0.7.1/plan.md` states this release's scope: removing the unused 0.6.0 workflow. `docs/0.7.0/plan.md` records the test-list flow and the evaluations behind it. The documented way to build is the test-list flow: the `fbk-testplan` skill, `assets/fbk-scripts/testplan.py`, and the guides in `assets/fbk-docs/testplan/` and `assets/fbk-docs/refactor.md`. A change to that flow ships after an evaluation shows a positive effect; the `EVAL.md` beside each evaluated skill says how it is measured.
+`docs/0.7.2/plan.md` states this release's scope: renaming the build skill to `fbk-build` and its script to `fbk.py`. `docs/0.7.0/plan.md` records the build workflow, then called the test-list flow, and the evaluations behind it. The documented way to build is the build workflow: the `fbk-build` skill, `assets/fbk-scripts/fbk.py`, and the guides in `assets/fbk-docs/build/` and `assets/fbk-docs/refactor.md`. A change to that flow ships after an evaluation shows a positive effect; the `EVAL.md` beside each evaluated skill says how it is measured.
 
 Read `docs/architecture-overview.md` for the design. Current decisions are in `docs/decisions-log.md`. Superseded workflows and their assets, including the 0.6.0 workflow, live in git history; the `v0.7.0` tag is the last release that carries it.
 

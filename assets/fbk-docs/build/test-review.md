@@ -1,4 +1,4 @@
-Review the bodies of the planned tests once, reading only. The request is in `.fbk/testplan/request.md`; to run a test that is still skipped, use the test runner's own option for that or a scratch copy, and leave the files as they are.
+Review the bodies of the planned tests once, reading only. The request is in `.fbk/build/request.md`; to run a test that is still skipped, use the test runner's own option for that or a scratch copy, and leave the files as they are.
 
 For each test under an `fbk:planned` mark, judge:
 

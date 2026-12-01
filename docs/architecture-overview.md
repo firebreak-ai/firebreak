@@ -2,15 +2,15 @@
 
 Firebreak brings Claude Code skills, their guides and a few Python scripts to a target repository. The target application does not import Firebreak. Installation places assets in a project's or the operator's `.claude/` directory.
 
-## The test-list flow
+## The build workflow
 
-The documented way to build a change is the `fbk-testplan` skill. The plan for a change is its tests: real tests in the project's own language, each under a plan mark, a block of comment lines starting `fbk:planned` that states the rule, its examples, where they come from and the function or module that owns the job. The operator approves a plain-language list of those rules and examples once. The [0.7.0 plan](0.7.0/plan.md) records the scope and the evaluations behind it.
+The documented way to build a change is the `fbk-build` skill. The plan for a change is its tests: real tests in the project's own language, each under a plan mark, a block of comment lines starting `fbk:planned` that states the rule, its examples, where they come from and the function or module that owns the job. The operator approves a plain-language list of those rules and examples once. The [0.7.0 plan](0.7.0/plan.md) records the scope and the evaluations behind it.
 
 Three parts do the work:
 
-- **The skill and its guides** (`fbk-docs/testplan/`) carry the judgement: the interview, the survey of existing code, writing the marks, and building one test at a time. The [refactor guide](../assets/fbk-docs/refactor.md) is used after every test and again over the whole change.
-- **`testplan.py`** keeps the record and refuses a step that is out of order. It reads marks as text, so it works with any language. It stores a fingerprint of every mark at approval and refuses later steps when the marks differ. In subagent mode it keeps a copy of each reviewed test file and allows only the removal of a skip. Before each step closes it runs the project's own suite command, and its lint command when one is set, and requires a stated review of the refactor.
-- **The record** lives in `.fbk/testplan/`, which the tool marks as ignored by git: the request, the answers, the approval and the steps. One project folder holds one plan. Beside them is the plan's retrospective: a summary and a log the session keeps, the tool's refusals, and at the finish facts read from the Claude Code session logs by `session_logs.py`. A finished plan leaves a `finished-<time>.json` record and its retrospective there, and an `fbk:acceptance` label on each test in the repository.
+- **The skill and its guides** (`fbk-docs/build/`) carry the judgement: the interview, the survey of existing code, writing the marks, and building one test at a time. The [refactor guide](../assets/fbk-docs/refactor.md) is used after every test and again over the whole change.
+- **`fbk.py`** keeps the record and refuses a step that is out of order. It reads marks as text, so it works with any language. It stores a fingerprint of every mark at approval and refuses later steps when the marks differ. In subagent mode it keeps a copy of each reviewed test file and allows only the removal of a skip. Before each step closes it runs the project's own suite command, and its lint command when one is set, and requires a stated review of the refactor.
+- **The record** lives in `.fbk/build/`, which the tool marks as ignored by git: the request, the answers, the approval and the steps. One project folder holds one plan. Beside them is the plan's retrospective: a summary and a log the session keeps, the tool's refusals, and at the finish facts read from the Claude Code session logs by `session_logs.py`. A finished plan leaves a `finished-<time>.json` record and its retrospective there, and an `fbk:acceptance` label on each test in the repository.
 
 The tool does not read test code, judge a test body, or judge the structure of the code. Those belong to the guides, the reviewing subagent and the operator.
 

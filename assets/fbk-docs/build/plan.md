@@ -2,14 +2,14 @@ Turn the operator's request into a list of requirements the operator approves, t
 
 ## Start
 
-When `testplan.py status` shows a plan that is open and not approved, it is this request continued: skip the steps of this section, run `testplan.py plan` to see the answers recorded so far, and carry on from where the list stands.
+When `fbk.py status` shows a plan that is open and not approved, it is this request continued: skip the steps of this section, run `fbk.py plan` to see the answers recorded so far, and carry on from where the list stands.
 
 Ask the operator which way to build, and suggest one session. A request that already names the way is the answer.
 
 - **One session:** this session writes each test and then its code, and a fresh subagent does the final refactor. Flags: `--session one --tidy agent`.
 - **Separate subagents:** one subagent writes the tests, a second reviews them, and a fresh subagent builds each task. No flags.
 
-Save the request word for word in a file, then run `testplan.py init --request <file> --check "<the command that runs the project's whole test suite>"` with the flags of the way the operator chose. When the project configures a linter, add `--lint "<its command over the production code, in a format that prints path:line:col: RULE message>"`: the build then leaves no more lint findings than the code has now.
+Save the request word for word in a file, then run `fbk.py init --request <file> --check "<the command that runs the project's whole test suite>"` with the flags of the way the operator chose. When the project configures a linter, add `--lint "<its command over the production code, in a format that prints path:line:col: RULE message>"`: the build then leaves no more lint findings than the code has now.
 
 ## Survey the code first
 
@@ -27,7 +27,7 @@ Find out what the operator wants, then write the requirements as behavioural acc
 
 The list also names what the survey found: each existing test the change alters or removes, and each protective test it adds.
 
-Record each answer as it comes, `testplan.py answer "<question>" "<answer>"`, and park behaviour worth having that the request does not ask for, `testplan.py park "<title>"`. Show the operator the whole list and revise it until they approve it, then record their approval as an answer too. This is the operator's one approval.
+Record each answer as it comes, `fbk.py answer "<question>" "<answer>"`, and park behaviour worth having that the request does not ask for, `fbk.py park "<title>"`. Show the operator the whole list and revise it until they approve it, then record their approval as an answer too. This is the operator's one approval.
 
 ## Write the list as planned tests
 
@@ -62,6 +62,6 @@ The tests carry every example of the approved list and nothing the list lacks. O
 
 ## Check the plan against the list
 
-`testplan.py plan` prints the plan from the marks and names anything that keeps it from approval. Compare the printout with the list the operator approved. When it carries every rule and example of the list and nothing more, run `testplan.py approve --reason "<the operator's words approving the list>"`; it also confirms the suite passes with the planned tests skipped. A difference that correcting the marks does not remove goes back to the operator.
+`fbk.py plan` prints the plan from the marks and names anything that keeps it from approval. Compare the printout with the list the operator approved. When it carries every rule and example of the list and nothing more, run `fbk.py approve --reason "<the operator's words approving the list>"`; it also confirms the suite passes with the planned tests skipped. A difference that correcting the marks does not remove goes back to the operator.
 
-Then run `testplan.py status`. When it says one session does the work, read `build-one-context.md` beside this file; otherwise read `build.md`.
+Then run `fbk.py status`. When it says one session does the work, read `build-one-context.md` beside this file; otherwise read `build.md`.

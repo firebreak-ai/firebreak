@@ -1,4 +1,4 @@
-# How `fbk-testplan` is evaluated
+# How `fbk-build` is evaluated
 
 This note is for people maintaining the skill. The skill does not load it.
 
@@ -31,6 +31,6 @@ A further stage builds more changes on top of finished builds, to see whether co
 
 ## When to rerun
 
-Rerun the three-feature builds for the changed mode when the plan guide, the build guides or `testplan.py` change behavior, and when the model changes. For a change to the interview or the list, run the plan-only stage first: it takes a few minutes a run and isolates that stage.
+Rerun the three-feature builds for the changed mode when the plan guide, the build guides or `fbk.py` change behavior, and when the model changes. For a change to the interview or the list, run the plan-only stage first: it takes a few minutes a run and isolates that stage.
 
 The kit's README describes the commands.

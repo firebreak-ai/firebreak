@@ -1,6 +1,6 @@
 # Decisions log
 
-Current decisions. Superseded decisions, including all of the 0.6.0 workflow's, remain in git history; the `v0.7.0` tag holds the last version that carried them. The scope and evaluations behind the test-list flow are in the [0.7.0 plan](0.7.0/plan.md).
+Current decisions. Superseded decisions, including all of the 0.6.0 workflow's, remain in git history; the `v0.7.0` tag holds the last version that carried them. The scope and evaluations behind the build workflow, then called the test-list flow, are in the [0.7.0 plan](0.7.0/plan.md).
 
 ## 2026-12-01 — The main workflow's names: `fbk-build` and `fbk.py`
 

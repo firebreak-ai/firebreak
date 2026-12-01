@@ -2,7 +2,7 @@
 # Build a SlopCodeBench problem checkpoint by checkpoint in one workspace, with one workflow.
 # Usage: chain-scb.sh <run-dir> <arm> [problem] [first-cp] [last-cp]
 #   arm: tdd | exact | exsub (the lab's Claude Code workflows) | plain (no workflow files; one prompt per checkpoint)
-#        fbktl | fbktl-own | fbktl-one | fbktl-one-tidy (Firebreak's test-list trial, the fbk-testplan skill, one session per checkpoint: a
+#        fbktl | fbktl-own | fbktl-one | fbktl-one-tidy (Firebreak's build workflow, the fbk-build skill (fbk-testplan up to 0.7.1), one session per checkpoint: a
 #        separate author writes and locks the test bodies; or the implementer writes each body at its step; or that one
 #        session does all the work itself, with no subagents; or it does all but the final refactor, which goes to one
 #        fresh subagent). FBK_ASSETS names the
@@ -49,8 +49,9 @@ case $ARM in fbktl*)
     [ -d "$A" ] || { mkdir "$A.new" && git -C "$REPO" archive "$FBK_ASSETS" assets | tar -x -C "$A.new" --strip-components=1 && mv "$A.new" "$A"; } || { for _ in $(seq 60); do [ -d "$A" ] && break; sleep 1; done; [ -d "$A" ]; } || exit 2;; esac  # a parallel build may be exporting the same commit: wait for it
   BODIES=' The operator chose separate subagents.'; [ "$ARM" = fbktl-own ] && BODIES=' Start the plan with `--bodies implementer`.'; [ "$ARM" = fbktl-one ] && BODIES=' Start the plan with `--session one`.'; [ "$ARM" = fbktl-one-tidy ] && BODIES=' Start the plan with `--session one --tidy agent`.'
   # ASK_FILE: another wording of the session's prompt, or a folder holding one per checkpoint as cpN.txt (interview-batch.sh)
-  ask_for() { local f=${ASK_FILE:-$K/prompts/fbk-testplan/build.txt}; [ -d "$f" ] && f="$f/cp$1.txt"; sed "s/BODIES/$BODIES/" "$f"; }
-  wf_label() { echo "firebreak-testplan $(basename "$A")"; }
+  SKILL=$(build_skill "$A")  # the build skill and its prompts were renamed in 0.7.2
+  ask_for() { local f=${ASK_FILE:-$K/prompts/$SKILL/build.txt}; [ -d "$f" ] && f="$f/cp$1.txt"; sed "s/BODIES/$BODIES/" "$f"; }
+  wf_label() { echo "firebreak-${SKILL#fbk-} $(basename "$A")"; }
   install_arm() { bash "$REPO/installer/install.sh" --target "$PWD/.claude" --source "$A" > "$L/install.log" 2>&1; };; esac
 if [ -n "${START:-}" ] && [ ! -e "$D" ]; then NEW=start
 elif [ "$FIRST" = 1 ]; then [ -e "$D" ] && { echo "Refusing: $D exists" >&2; exit 1; }; NEW=empty
@@ -103,7 +104,7 @@ for cp in $(seq "$FIRST" "$LAST"); do
 "$ASK" > "$L/cp$cp.jsonl" 2> "$L/cp$cp.err" & sp=$!
   # STOP_AT_APPROVAL: end the session once the tool records the plan as approved, so only the planning is run
   [ -z "${STOP_AT_APPROVAL:-}" ] || ( while kill -0 "$sp" 2>/dev/null; do
-      jq -e .approved "$W/.fbk/testplan/plan.json" > /dev/null 2>&1 && { sleep 10; kill "$sp" 2>/dev/null; break; }; sleep 5; done ) &
+      jq -e .approved "$W/.fbk/${SKILL#fbk-}/plan.json" > /dev/null 2>&1 && { sleep 10; kill "$sp" 2>/dev/null; break; }; sleep 5; done ) &
   await "$sp"; echo $? > "$L/cp$cp.exit"; result "$L/cp$cp"
   echo $(( $(date +%s) - start )) > "$L/cp$cp.seconds"; echo 0 > "$L/cp$cp.stops"
   git add -A; git commit -qm "checkpoint $cp ($ARM)" --allow-empty; git tag -f cp$cp >/dev/null

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Check that a Firebreak version still has what the benchmark's prompts and driver name:
 #   check-fbk-interface.sh [commit | absolute path of an assets folder]     (default: the working tree's assets/)
-# It reads files only and costs nothing. It checks: every skill a prompt file names exists; the guide the council
-# prompts point to exists; the phase names the driver sends are the workflow's phase names; the installer still
-# takes --target and --source. It cannot check what only a real session shows (how a closed phase is recorded in
+# It reads files only and costs nothing. It checks the workflows the version has: for the 0.6.0 phase workflow, every
+# skill a phase prompt names exists, the guide the council prompts point to exists and the driver's phase names are the
+# workflow's; for the build workflow, every skill its prompts folder names exists. The installer still takes --target and --source. It cannot check what only a real session shows (how a closed phase is recorded in
 # .fbk/<unit>/state.json, what the skills ask the operator), so after it passes, run one checkpoint for real:
 #   CPS="6 6" FBK_ASSETS=<commit> build/fbk-drive.sh start <run>   and the five turns, as the README describes.
 set -uo pipefail
@@ -18,17 +18,29 @@ trap '[ -n "$T" ] && rm -rf "$T"' EXIT
 [ -d "$A/skills" ] || { echo "no skills folder in $A" >&2; exit 2; }
 bad=0; miss() { echo "MISSING: $*"; bad=1; }
 
-for f in "$K"/prompts/fbk*/[1-5]-*.txt; do
-  for s in $(grep -o 'fbk-[a-z-]* skill' "$f" | cut -d' ' -f1 | sort -u); do
-    [ -f "$A/skills/$s/SKILL.md" ] || miss "skill $s, named in ${f#"$K"/}"
+named_skills() {  # every skill the given prompt files name exists in this version
+  local f s
+  for f in "$@"; do
+    for s in $(grep -o 'fbk-[a-z-]* skill' "$f" | cut -d' ' -f1 | sort -u); do
+      [ -f "$A/skills/$s/SKILL.md" ] || miss "skill $s, named in ${f#"$K"/}"
+    done
   done
-done
-if grep -qi 'review selection guide' "$K"/prompts/fbk*/*.txt; then
-  [ -n "$(find "$A" -iname '*review-selection*' -print -quit)" ] || miss "a review selection guide, named in the council prompts"
+}
+found=
+if [ -f "$A/skills/fbk-intent/SKILL.md" ]; then  # the 0.6.0 phase workflow, up to v0.7.0
+  found=1; named_skills "$K"/prompts/fbk*/[1-5]-*.txt
+  if grep -qi 'review selection guide' "$K"/prompts/fbk*/*.txt; then
+    [ -n "$(find "$A" -iname '*review-selection*' -print -quit)" ] || miss "a review selection guide, named in the council prompts"
+  fi
+  for p in intent design spec breakdown implement; do
+    [ -f "$A/skills/fbk-$p/SKILL.md" ] || miss "phase skill fbk-$p (the driver's turn names and the stand-in session assume these five phases)"
+  done
 fi
-for p in intent design spec breakdown implement; do
-  [ -f "$A/skills/fbk-$p/SKILL.md" ] || miss "phase skill fbk-$p (the driver's turn names and the stand-in session assume these five phases)"
-done
+S=$(build_skill "$A")  # the build workflow: fbk-testplan up to 0.7.1, fbk-build from 0.7.2
+if [ -f "$A/skills/$S/SKILL.md" ]; then
+  found=1; named_skills "$K/prompts/$S"/*.txt
+fi
+[ -n "$found" ] || miss "a workflow the kit can drive: neither the phase skills nor a build skill (fbk-build or fbk-testplan)"
 for o in --target --source; do
   grep -q -- "$o)" "$REPO/installer/install.sh" || miss "installer option $o (used by build/fbk-drive.sh)"
 done

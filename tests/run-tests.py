@@ -23,7 +23,7 @@ STATUSES = ("passed", "failed", "error", "skipped")
 PYTHON_TARGETS = ["tests", "../../tests/reporting"]
 # Keep path/group policy here, independent of collection and product code.
 PYTHON_FAMILIES = {
-    "testplan": ("test_testplan",),
+    "build": ("test_fbk",),
     "installer": ("test_install", "test_uninstall"),
     "review": ("test_cross_review",),
 }

@@ -6,3 +6,6 @@ if [ -f "$LOCAL/settings.env" ]; then
   while IFS='=' read -r k v; do case $k in ''|\#*) ;; *) [ -n "${!k:-}" ] || export "$k=$v";; esac; done < "$LOCAL/settings.env"
 fi
 need() { local v; for v in "$@"; do [ -n "${!v:-}" ] || { echo "$v is not set: put it in $LOCAL/settings.env (see settings.example.env)" >&2; exit 2; }; done; }
+# The build workflow's skill for a Firebreak commit or assets folder: fbk-testplan up to 0.7.1, fbk-build from 0.7.2.
+# Its prompts are in prompts/<skill>/ and a plan's working folder is .fbk/<skill without fbk->/.
+build_skill() { case $1 in /*) [ -d "$1/skills/fbk-build" ];; *) git -C "$REPO" cat-file -e "$1:assets/skills/fbk-build/SKILL.md" 2>/dev/null;; esac && echo fbk-build || echo fbk-testplan; }

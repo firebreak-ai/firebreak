@@ -1,4 +1,4 @@
-Write the body of every test in the plan marked `add`, `change` or `protect`. The operator approved each test's mark, so the marks stay exactly as they are; the tool refuses a plan that differs from the approved one. The request is in `.fbk/testplan/request.md`.
+Write the body of every test in the plan marked `add`, `change` or `protect`. The operator approved each test's mark, so the marks stay exactly as they are; the tool refuses a plan that differs from the approved one. The request is in `.fbk/build/request.md`.
 
 Each test checks every example its mark gives, through the owner the mark names, using the real interface and real collaborators. Reuse the project's existing test helpers, and the test framework's own way of running one test over several cases.
 
