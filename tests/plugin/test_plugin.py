@@ -1,0 +1,162 @@
+"""Checks on Firebreak as a Claude Code plugin: the plugin folder is assets/, the catalog is this repo."""
+
+import json
+import re
+import shlex
+import subprocess
+import tomllib
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+PLUGIN = ROOT / "assets"
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+PLUGIN_PATH = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/([\w./-]*[\w-])")
+
+
+def missing_plugin_paths(plugin):
+    """(skill, path) for each ${CLAUDE_PLUGIN_ROOT}/path a skill names that is not in the plugin folder."""
+    return sorted(
+        (skill.parent.name, path)
+        for skill in plugin.glob("skills/*/SKILL.md")
+        for path in PLUGIN_PATH.findall(skill.read_text())
+        if not (plugin / path).exists()
+    )
+
+
+def version_disagreement(root):
+    """None when plugin.json and pyproject.toml carry the top numbered changelog version; else what differs."""
+    released = re.search(r"^##\s*\[(\d+\.\d+\.\d+[^\]]*)\]", (root / "CHANGELOG.md").read_text(), re.M)
+    expected = released[1] if released else None
+    found = {
+        "assets/.claude-plugin/plugin.json": read_json(root / "assets/.claude-plugin/plugin.json").get("version"),
+        "assets/fbk-scripts/pyproject.toml": tomllib.loads((root / "assets/fbk-scripts/pyproject.toml").read_text())["project"]["version"],
+    }
+    wrong = [f"{name} says {version}" for name, version in found.items() if version != expected]
+    return f"the changelog's top numbered heading is {expected}, but " + "; ".join(wrong) if wrong else None
+
+
+# fbk:acceptance
+# test: test_the_plugin_and_catalog_describe_firebreak
+# rule: The plugin and catalog describe Firebreak
+# example: assets/.claude-plugin/plugin.json names the plugin firebreak.
+# example: .claude-plugin/marketplace.json is named firebreak-ai, names an owner, and lists exactly one plugin, firebreak, with source ./assets.
+def test_the_plugin_and_catalog_describe_firebreak():
+    assert read_json(PLUGIN / ".claude-plugin/plugin.json")["name"] == "firebreak"
+    catalog = read_json(ROOT / ".claude-plugin/marketplace.json")
+    assert catalog["name"] == "firebreak-ai"
+    assert catalog["owner"]["name"]
+    assert [(p["name"], p["source"]) for p in catalog["plugins"]] == [("firebreak", "./assets")]
+
+
+# fbk:acceptance
+# test: test_the_three_version_numbers_agree
+# rule: The three version numbers agree
+# example: When plugin.json says 0.7.3, pyproject.toml says 0.7.3 and the top numbered changelog heading is ## [0.7.3], they agree.
+# example: A heading without a number, ## [Unreleased], above ## [0.7.3] is skipped, so 0.7.3 is the number compared.
+# example: When plugin.json says 0.7.2 and the other two say 0.7.3, the check fails naming plugin.json, 0.7.2 and 0.7.3.
+def write_versions(root, plugin, package, changelog_headings):
+    (root / "assets/.claude-plugin").mkdir(parents=True)
+    (root / "assets/fbk-scripts").mkdir(parents=True)
+    (root / "assets/.claude-plugin/plugin.json").write_text(json.dumps({"name": "firebreak", "version": plugin}))
+    (root / "assets/fbk-scripts/pyproject.toml").write_text(f'[project]\nname = "fbk-scripts"\nversion = "{package}"\n')
+    (root / "CHANGELOG.md").write_text("# Changelog\n\n" + "".join(f"## {h}\n\nText.\n\n" for h in changelog_headings))
+
+
+def test_the_three_version_numbers_agree(tmp_path):
+    agreeing = tmp_path / "agreeing"
+    write_versions(agreeing, "0.7.3", "0.7.3", ["[0.7.3]", "[0.7.2]"])
+    assert version_disagreement(agreeing) is None
+
+    unreleased_on_top = tmp_path / "unreleased"
+    write_versions(unreleased_on_top, "0.7.3", "0.7.3", ["[Unreleased]", "[0.7.3]", "[0.7.2]"])
+    assert version_disagreement(unreleased_on_top) is None
+
+    behind = tmp_path / "behind"
+    write_versions(behind, "0.7.2", "0.7.3", ["[0.7.3]"])
+    problem = version_disagreement(behind)
+    assert "plugin.json" in problem and "0.7.2" in problem and "0.7.3" in problem
+
+    assert version_disagreement(ROOT) is None
+
+
+# fbk:acceptance
+# test: test_every_plugin_root_path_a_skill_names_exists
+# rule: Every plugin-root path a skill names exists
+# example: fbk-build names ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/fbk.py and ${CLAUDE_PLUGIN_ROOT}/fbk-docs/build/plan.md, and both exist under assets/.
+# example: A skill naming ${CLAUDE_PLUGIN_ROOT}/fbk-docs/missing.md fails, naming the skill and the path.
+def test_every_plugin_root_path_a_skill_names_exists(tmp_path):
+    build = (PLUGIN / "skills/fbk-build/SKILL.md").read_text()
+    assert "${CLAUDE_PLUGIN_ROOT}/fbk-scripts/fbk.py" in build
+    assert "${CLAUDE_PLUGIN_ROOT}/fbk-docs/build/plan.md" in build
+    assert missing_plugin_paths(PLUGIN) == []
+
+    broken = tmp_path / "plugin/skills/broken"
+    broken.mkdir(parents=True)
+    (broken / "SKILL.md").write_text("Read `${CLAUDE_PLUGIN_ROOT}/fbk-docs/missing.md` first.\n")
+    assert missing_plugin_paths(tmp_path / "plugin") == [("broken", "fbk-docs/missing.md")]
+
+
+# fbk:acceptance
+# test: test_no_skill_or_doc_uses_the_old_lookups
+# rule: No skill or doc uses the old lookups
+# example: No file under assets/skills/ or assets/fbk-docs/ contains firebreak_dir or .claude/fbk-.
+# example: A doc describing Claude Code's own locations, such as ~/.claude/skills/ in the authoring guide, is allowed.
+def test_no_skill_or_doc_uses_the_old_lookups():
+    texts = {path: path.read_text() for folder in ("skills", "fbk-docs")
+             for path in (PLUGIN / folder).rglob("*.md")}
+    assert [str(p) for p, text in texts.items() if "firebreak_dir" in text or ".claude/fbk-" in text] == []
+    assert "~/.claude/skills/" in texts[PLUGIN / "fbk-docs/fbk-context-assets/skills.md"]
+
+
+# fbk:acceptance
+# test: test_the_cross_model_review_opt_in_command_runs_from_the_plugin_folder
+# rule: The cross-model review opt-in command runs from the plugin folder
+# example: The --check-opt-in command taken from the fbk-cross-model-review skill, with ${CLAUDE_PLUGIN_ROOT} filled in as assets/, run with plain python3 in an empty project, gives status skipped.
+def test_the_cross_model_review_opt_in_command_runs_from_the_plugin_folder(tmp_path):
+    skill = (PLUGIN / "skills/fbk-cross-model-review/SKILL.md").read_text()
+    command, = [block for block in re.findall(r"```bash\n(.*?)```", skill, re.S) if "--check-opt-in" in block]
+    project = tmp_path / "review project"
+    project.mkdir()
+    command = command.replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN)).replace("<root>", shlex.quote(str(project)))
+    assert command.strip().startswith("python3 ")
+    result = subprocess.run(["bash", "-c", command], cwd=project, capture_output=True, text=True, timeout=30, check=False)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["status"] == "skipped"
+
+
+# fbk:acceptance
+# test: test_each_skill_grants_itself_the_plugin_access_it_needs
+# rule: Each skill that uses Firebreak's files grants itself read access to the plugin folder and runs of the scripts it uses, and nothing more
+# example: fbk-build allows Read(/${CLAUDE_PLUGIN_ROOT}/**) and Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/fbk.py *).
+# example: fbk-refactor and fbk-test-cleanup allow the Read rule and Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/run-kit.py *).
+# example: fbk-cross-model-review allows the Read rule and Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/cross_review.py *).
+# example: fbk-context-asset-authoring allows only the Read rule.
+# example: fbk-grilling, which uses no plugin file, has no allowed-tools line.
+def allowed_tools(skill):
+    """The skill's allowed-tools rules, as a set; empty when it has no such line."""
+    front = (PLUGIN / "skills" / skill / "SKILL.md").read_text().split("---")[1]
+    line = next((x for x in front.splitlines() if x.startswith("allowed-tools:")), "allowed-tools:")
+    return {rule.strip() for rule in line.split(":", 1)[1].split(",") if rule.strip()}
+
+
+def test_each_skill_grants_itself_the_plugin_access_it_needs():
+    read = "Read(/${CLAUDE_PLUGIN_ROOT}/**)"
+
+    def run(script):
+        return f"Bash(python3 ${{CLAUDE_PLUGIN_ROOT}}/fbk-scripts/{script} *)"
+
+    assert {skill.name: allowed_tools(skill.name) for skill in (PLUGIN / "skills").iterdir()} == {
+        "fbk-build": {read, run("fbk.py")},
+        "fbk-refactor": {read, run("run-kit.py")},
+        "fbk-test-cleanup": {read, run("run-kit.py")},
+        "fbk-cross-model-review": {read, run("cross_review.py")},
+        "fbk-context-asset-authoring": {read},
+        "fbk-grilling": set(),
+    }

@@ -26,7 +26,7 @@ Apply these five disciplines in every session — writing, reviewing, or convers
 - **interview before drafting** — surface open decisions and get answers before producing an artifact.
 - **structural-principles awareness** — verify every context asset change against necessity test, progressive disclosure, separation of concerns, trust-the-agent, objectives-over-steps.
 
-Python that Firebreak installs (`assets/fbk-scripts` outside `tests`, and `installer/merge-settings.py`) passes the lint check: `python3 tests/run-tests.py --suite lint`. A new function stays at or under complexity 10; `docs/testing.md` describes the rules and the recorded backlog.
+Python that Firebreak ships (`assets/fbk-scripts` outside `tests`) passes the lint check: `python3 tests/run-tests.py --suite lint`. A new function stays at or under complexity 10; `docs/testing.md` describes the rules and the recorded backlog.
 
 `GLOSSARY.md` at the repo root is the canonical source for agreed terminology and definitions. Consult it before introducing a new term-of-art, and add an entry when a change introduces one.
 

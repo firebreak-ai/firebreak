@@ -8,14 +8,13 @@ python3 tests/run-tests.py
 
 This requires Python 3, Bash, and `uv`. It runs Python behavior and integration
 tests, reporting regressions,
-the installer shell suites, and the lint check. It does not invoke live
+the plugin checks, and the lint check. It does not invoke live
 Claude sessions.
 
 Select a family when investigating a change:
 
 ```bash
 python3 tests/run-tests.py --suite python
-python3 tests/run-tests.py --suite installer
 python3 tests/run-tests.py --suite lint
 ```
 
@@ -48,16 +47,17 @@ Shell command evidence includes the command, working directory, exit status,
 stdout, and stderr. Terminal excerpts are bounded; the files preserve full output.
 Successful scratch is removed. Failed scratch remains until explicitly deleted.
 
-CI uses the same runner, publishes the Markdown summary on the job, and uploads
+CI also runs `claude plugin validate assets --strict` and `claude plugin validate .` with a pinned Claude Code, which
+needs no login. CI uses the same runner, publishes the Markdown summary on the job, and uploads
 reports including hidden fixture files. The Python job includes integration tests;
 its name reflects that scope.
 
 ## Maintaining the suite
 
 Keep tests beside their existing subsystem filename families; the runner owns the
-report grouping. The build workflow's script, cross-model review, installation and
-reporting have separate groups. Installer behavior includes both Python confinement/migration cases and
-shell lifecycle suites. Test identities stay stable for imports and mutation targets.
+report grouping. The build workflow's script, cross-model review, the plugin and
+reporting have separate groups. The plugin checks in `tests/plugin/` cover the manifest and marketplace, version
+agreement, the paths skills name and the cross-model review skill's own command. Test identities stay stable for imports and mutation targets.
 
 Use pytest's value comparisons and isolated fixtures. Include subprocess status,
 stdout, and stderr when those explain a failure. Shell suites use
@@ -68,7 +68,7 @@ defines the interface and outcome rules.
 ## The lint check
 
 The lint suite checks the Python that Firebreak installs: every file under
-`assets/fbk-scripts` outside a `tests` folder, and `installer/merge-settings.py`.
+`assets/fbk-scripts` outside a `tests` folder.
 It runs one pinned version of ruff with rules for likely bugs, complexity above 10,
 catch-everything error handlers, subprocess calls with no failure check, and files
 opened without being closed. `tests/lint/check.py` holds the rules and the scope.

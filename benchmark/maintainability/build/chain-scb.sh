@@ -40,19 +40,19 @@ case $ARM in tdd) WF=baselines/baseline-inline-tdd-v1-cc;; exact) WF=exact-codin
   fbk) echo "Firebreak builds are driven turn by turn: see fbk-drive.sh" >&2; exit 2;; *) echo "unknown arm $ARM" >&2; exit 2;; esac
 D="$R/project"; WORK=${WORK:-$HOME/.cache/wk}; log() { echo "$(date +%T) $*" | tee -a "$R/chain.log"; }
 ASK="Read prompt.md and complete the exercise following the workflow rules."; [ "$ARM" = plain ] && ASK="Read prompt.md and complete the task."
-. "$K/build/build-lib.sh"  # CLEAN_ENV, name, await, result, clone_start
+. "$K/build/build-lib.sh"  # CLEAN_ENV, name, await, result, clone_start, export_once, install_fbk, fbk_plugin_args
 
 wf_label() { echo "${WF:-none}"; }
 install_arm() { [ -z "$WF" ] || cp -r "$LAB/workflows/$WF/.claude" .; }
 case $ARM in fbktl*)
   case ${FBK_ASSETS:?set FBK_ASSETS to the Firebreak commit or assets folder to install} in /*) A=$FBK_ASSETS;; *) A="$LOCAL/assets-$FBK_ASSETS"
-    [ -d "$A" ] || { mkdir "$A.new" && git -C "$REPO" archive "$FBK_ASSETS" assets | tar -x -C "$A.new" --strip-components=1 && mv "$A.new" "$A"; } || { for _ in $(seq 60); do [ -d "$A" ] && break; sleep 1; done; [ -d "$A" ]; } || exit 2;; esac  # a parallel build may be exporting the same commit: wait for it
+    export_once "$FBK_ASSETS" assets "$A" || exit 2;; esac
   BODIES=' The operator chose separate subagents.'; [ "$ARM" = fbktl-own ] && BODIES=' Start the plan with `--bodies implementer`.'; [ "$ARM" = fbktl-one ] && BODIES=' Start the plan with `--session one`.'; [ "$ARM" = fbktl-one-tidy ] && BODIES=' Start the plan with `--session one --tidy agent`.'
   # ASK_FILE: another wording of the session's prompt, or a folder holding one per checkpoint as cpN.txt (interview-batch.sh)
   SKILL=$(build_skill "$A")  # the build skill and its prompts were renamed in 0.7.2
   ask_for() { local f=${ASK_FILE:-$K/prompts/$SKILL/build.txt}; [ -d "$f" ] && f="$f/cp$1.txt"; sed "s/BODIES/$BODIES/" "$f"; }
   wf_label() { echo "firebreak-${SKILL#fbk-} $(basename "$A")"; }
-  install_arm() { bash "$REPO/installer/install.sh" --target "$PWD/.claude" --source "$A" > "$L/install.log" 2>&1; };; esac
+  install_arm() { install_fbk "$A" "$FBK_ASSETS" "$PWD" > "$L/install.log" 2>&1; };; esac
 if [ -n "${START:-}" ] && [ ! -e "$D" ]; then NEW=start
 elif [ "$FIRST" = 1 ]; then [ -e "$D" ] && { echo "Refusing: $D exists" >&2; exit 1; }; NEW=empty
 else [ -d "$D" ] || { echo "No project to continue in $R" >&2; exit 1; }; NEW=; fi
@@ -97,10 +97,10 @@ fi
 for cp in $(seq "$FIRST" "$LAST"); do
   printf '%s\n' "${PROMPT[$cp]}" | tee "$L/cp$cp.prompt.md" > prompt.md
   case $ARM in fbktl*) ASK=$(ask_for "$cp") || exit 2;; esac
-  log "cp$cp start"; start=$(date +%s)
+  log "cp$cp start"; start=$(date +%s); mapfile -t PLUGIN < <(fbk_plugin_args)
   "${CLEAN_ENV[@]}" CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1 timeout --signal=TERM --kill-after=30s "${CP_LIMIT:-7200}" \
     claude --dangerously-skip-permissions --strict-mcp-config --setting-sources project,local \
-    --settings "$SET" --model claude-opus-5-5 --output-format stream-json --verbose --print \
+    --settings "$SET" "${PLUGIN[@]}" --model claude-opus-5-5 --output-format stream-json --verbose --print \
 "$ASK" > "$L/cp$cp.jsonl" 2> "$L/cp$cp.err" & sp=$!
   # STOP_AT_APPROVAL: end the session once the tool records the plan as approved, so only the planning is run
   [ -z "${STOP_AT_APPROVAL:-}" ] || ( while kill -0 "$sp" 2>/dev/null; do

@@ -16,7 +16,6 @@ import time
 from pathlib import Path
 
 import pytest
-import yaml
 
 
 RUNNER = Path(__file__).resolve().parents[1] / "cross_review.py"
@@ -90,9 +89,9 @@ class Project:
 
     def config(self, block=None, *, raw=None):
         """Write the config: `block` as the cross_model_review value, or `raw` text."""
-        path = self.root / ".claude" / "automation" / "config.yml"
+        path = self.root / ".claude" / "automation" / "config.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(raw if raw is not None else yaml.safe_dump({"cross_model_review": block}))
+        path.write_text(raw if raw is not None else json.dumps({"cross_model_review": block}))
 
     def run(self, *args, codex_on_path=True, output="# Review\n\nLooks fine.\n",
             exit_code=0, stdout="", stderr="", review=True, review_type="spec",
@@ -181,14 +180,12 @@ def test_unexpected_error_still_gives_one_json_result(project):
 NOT_OPTED_IN = {
     "no config file": None,
     "empty config file": "",
-    "no cross_model_review block": "other: 1\n",
-    "no enabled field": "cross_model_review:\n  harness: codex\n  model: m\n  effort: high\n",
-    "enabled false": "cross_model_review:\n  enabled: false\n",
-    "enabled no": "cross_model_review:\n  enabled: no\n",
-    "enabled the string true": "cross_model_review:\n  enabled: 'true'\n",
-    "enabled the string false": "cross_model_review:\n  enabled: 'false'\n",
-    "enabled the number 1": "cross_model_review:\n  enabled: 1\n",
-    "enabled null": "cross_model_review:\n  enabled:\n",
+    "empty object": "{}",
+    "no enabled field": '{"cross_model_review": {"harness": "codex", "model": "m", "effort": "high"}}',
+    "enabled false": '{"cross_model_review": {"enabled": false}}',
+    "enabled the string true": '{"cross_model_review": {"enabled": "true"}}',
+    "enabled the number 1": '{"cross_model_review": {"enabled": 1}}',
+    "enabled null": '{"cross_model_review": {"enabled": null}}',
 }
 
 
@@ -197,6 +194,10 @@ def write_raw_config(project, raw):
         project.config(raw=raw)
 
 
+# fbk:acceptance
+# test: test_not_opted_in_review_is_skipped_without_running_codex
+# rule: A review in a project not opted in through config.json is skipped without running Codex
+# example: With no file, an empty file, {}, no enabled field, "enabled": false, "enabled": "true", "enabled": 1 or "enabled": null in .claude/automation/config.json, a review is skipped and Codex does not run.
 @pytest.mark.parametrize("raw", NOT_OPTED_IN.values(), ids=NOT_OPTED_IN.keys())
 def test_not_opted_in_review_is_skipped_without_running_codex(project, raw):
     write_raw_config(project, raw)
@@ -207,6 +208,10 @@ def test_not_opted_in_review_is_skipped_without_running_codex(project, raw):
     assert project.report_folder_files() == []
 
 
+# fbk:acceptance
+# test: test_not_opted_in_check_is_skipped_with_no_cause
+# rule: The opt-in check in a project not opted in through config.json is skipped with no cause
+# example: With no file, an empty file, {}, no enabled field, "enabled": false, "enabled": "true", "enabled": 1 or "enabled": null in .claude/automation/config.json, --check-opt-in gives skipped with cause null.
 @pytest.mark.parametrize("raw", NOT_OPTED_IN.values(), ids=NOT_OPTED_IN.keys())
 def test_not_opted_in_check_is_skipped_with_no_cause(project, raw):
     write_raw_config(project, raw)
@@ -222,31 +227,30 @@ def test_not_opted_in_is_skipped_before_checking_prompt_harness_or_codex(project
     assert result["report_path"] is None
 
 
-@pytest.mark.parametrize("spelling", ["true", "True", "yes", "on"])
-def test_yaml_true_in_any_spelling_opts_in(project, spelling):
-    project.config(raw=f"cross_model_review:\n  enabled: {spelling}\n")
-    result = project.run("--check-opt-in", review=False)
-    assert result["status"] == "success", result
-
-
 # ---------------------------------------------------------------------------
 # Malformed config
 # ---------------------------------------------------------------------------
 
 MALFORMED = {
-    "invalid YAML": "cross_model_review:\n  enabled: [unclosed\n",
-    "top level a list": "- cross_model_review\n",
-    "top level a boolean": "true\n",
-    "block a boolean": "cross_model_review: true\n",
-    "block a list": "cross_model_review:\n  - enabled\n",
-    "block a string": "cross_model_review: enabled\n",
-    "block false": "cross_model_review: false\n",
-    "block zero": "cross_model_review: 0\n",
-    "block an empty list": "cross_model_review: []\n",
-    "block an empty string": "cross_model_review: ''\n",
+    "invalid JSON": '{"cross_model_review": {"enabled": [',
+    "top level a list": '["cross_model_review"]',
+    "top level true": "true",
+    "block true": '{"cross_model_review": true}',
+    "block a list": '{"cross_model_review": ["enabled"]}',
+    "block a string": '{"cross_model_review": "enabled"}',
+    "block false": '{"cross_model_review": false}',
+    "block zero": '{"cross_model_review": 0}',
+    "block an empty list": '{"cross_model_review": []}',
+    "block an empty string": '{"cross_model_review": ""}',
 }
 
 
+# fbk:acceptance
+# test: test_malformed_config_fails_with_a_cause
+# rule: Malformed config.json fails with a cause in both modes
+# example: Invalid JSON {"cross_model_review": {"enabled": [ fails with a cause, in review mode and in opt-in-check mode, with no traceback and no Codex run.
+# example: A top level that is a list or true fails the same way.
+# example: A cross_model_review value that is true, a list, a string, false, 0, [] or "" fails the same way.
 @pytest.mark.parametrize("mode", ["review", "check-opt-in"])
 @pytest.mark.parametrize("raw", MALFORMED.values(), ids=MALFORMED.keys())
 def test_malformed_config_fails_with_a_cause(project, raw, mode):
@@ -257,6 +261,25 @@ def test_malformed_config_fails_with_a_cause(project, raw, mode):
         result = project.run("--check-opt-in", review=False)
     assert_failed_without_trace(project, result)
     assert project.codex_call() is None
+
+
+# fbk:acceptance
+# test: test_an_old_config_yml_is_named_not_ignored
+# rule: An old config.yml on its own is named, not ignored
+# example: With only .claude/automation/config.yml present, a review and the opt-in check both fail, with a cause naming config.yml and saying to move its settings to config.json.
+# example: With both config.yml and config.json present, config.json is used and config.yml is ignored.
+def test_an_old_config_yml_is_named_not_ignored(project):
+    old = project.root / ".claude" / "automation" / "config.yml"
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_text("cross_model_review:\n  enabled: true\n")
+    for result in (project.run(), project.run("--check-opt-in", review=False)):
+        assert_failed_without_trace(project, result)
+        assert "config.yml" in result["cause"] and "config.json" in result["cause"], result
+    assert project.codex_call() is None
+
+    project.config(OPTED_IN)
+    result = project.run("--check-opt-in", review=False)
+    assert result["status"] == "success", result
 
 
 # ---------------------------------------------------------------------------

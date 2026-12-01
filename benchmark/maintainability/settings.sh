@@ -9,3 +9,6 @@ need() { local v; for v in "$@"; do [ -n "${!v:-}" ] || { echo "$v is not set: p
 # The build workflow's skill for a Firebreak commit or assets folder: fbk-testplan up to 0.7.1, fbk-build from 0.7.2.
 # Its prompts are in prompts/<skill>/ and a plan's working folder is .fbk/<skill without fbk->/.
 build_skill() { case $1 in /*) [ -d "$1/skills/fbk-build" ];; *) git -C "$REPO" cat-file -e "$1:assets/skills/fbk-build/SKILL.md" 2>/dev/null;; esac && echo fbk-build || echo fbk-testplan; }
+# Whether a Firebreak assets folder is a plugin (from 0.7.3), which sessions load with --plugin-dir; an earlier one is
+# installed by its own commit's installer.
+is_fbk_plugin() { [ -f "$1/.claude-plugin/plugin.json" ]; }

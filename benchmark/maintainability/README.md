@@ -41,7 +41,10 @@ and repeated runs show how much a measure moves by chance.
 - The Agentic Coding Lab (EXACT): https://github.com/marcoemrich/agentic_coding_lab
 
 Copy `settings.example.env` to `local/settings.env` and set `SCB_PROBLEMS` and `EXACT_LAB` to the two checkouts.
-`FBK_ASSETS` names the Firebreak version a Firebreak build installs: a commit of this repository, or a folder.
+`FBK_ASSETS` names the Firebreak version a Firebreak build uses: a commit of this repository, or the absolute path of
+an assets folder. From 0.7.3 Firebreak is a plugin: the build copies that folder into the project's
+`.claude/fbk-plugin/`, which freezes it for the run, and every session loads the copy with `--plugin-dir`. An earlier
+version is installed by the installer of its own commit, so it has to be named by commit.
 Everything the kit makes goes under `local/`, which git ignores.
 
 You also make by hand, under `local/`:
@@ -178,8 +181,8 @@ to say which version produced it.
 
 **Testing a change to Firebreak:**
 
-1. Commit the change. A build installs the `assets/` folder of the commit `FBK_ASSETS` names, so uncommitted work is
-   not tested.
+1. Commit the change, so a result can name the version that produced it. An absolute path in `FBK_ASSETS` tests
+   uncommitted work as well, copied as git sees it, but the result then names only the folder.
 2. Run `setup/check-fbk-interface.sh <commit>`. It reads files only and says whether the prompts and the driver still
    match that version.
 3. Run one checkpoint for real (`CPS="6 6"`, about a tenth of a full set's cost) and read the operator's report.
@@ -205,7 +208,7 @@ session behaves.
 | The review selection guide is renamed or moved | The council prompts refer to it by name | Reword the prompts in a new folder. `check-fbk-interface.sh` reports it missing. |
 | New kinds of question to the operator (a new approval, a new way to close) | "Answering an open phase" in `prompts/fbk/operator-brief.md` | Add the case to the brief, keeping the rule: the request's words or the workflow's own recommendation. |
 | How many review rounds a phase gets, or anything that changes how often the workflow stops | The limit of five answers per phase in the operator brief | Keep the limit unless it stops most builds; if it changes, say so with the results, since builds under different limits had different amounts of help. |
-| The installer's options or where `assets/` sits | `install_arm` and `assets` in `build/fbk-drive.sh` | Update the driver. |
+| How Firebreak is installed or loaded, or where `assets/` sits | `install_fbk` and `fbk_plugin_args` in `build/build-lib.sh`, used by `build/chain-scb.sh`, `build/fbk-drive.sh` and `build/refactor-run.sh`; `assets` in `build/fbk-drive.sh` | Update `install_fbk`, keeping the route for older versions. `check-fbk-interface.sh` reports a version with neither a plugin manifest nor an installer. |
 | The name or place of the workflow's own files in a project | `build/quality.py` leaves `.claude` and `.fbk` out of the code measures; `build/audit-build.py` reports paths outside the project | Update the skip list, or workflow files will be counted as code. |
 | What the workflow's sessions are told at the start | `prompts/fbk/author-system.md`, appended to every session, asks for the "For the operator" and "Friction" sections the operator reads | Keep those two sections; the operator's work depends on them. |
 

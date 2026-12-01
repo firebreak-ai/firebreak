@@ -95,6 +95,7 @@ def test_native_pytest_results_exact_nodeids_and_setup_errors(tmp_path):
     cwd = tmp_path / "assets/fbk-scripts"
     (cwd / "tests").mkdir(parents=True)
     (tmp_path / "tests/reporting").mkdir(parents=True)
+    (tmp_path / "tests/plugin").mkdir(parents=True)
     (cwd / "tests/test_fbk_sample.py").write_text('''import pytest
 @pytest.fixture
 def broken():

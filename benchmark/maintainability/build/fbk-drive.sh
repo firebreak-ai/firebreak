@@ -34,7 +34,7 @@
 set -uo pipefail
 . "$(dirname "$0")/../settings.sh"; need SCB_PROBLEMS EXACT_LAB
 LAB=$EXACT_LAB/experiments; FBK_ASSETS=${FBK_ASSETS:-eddf9bb}
-. "$K/build/build-lib.sh"  # CLEAN_ENV, name, await, result, clone_start
+. "$K/build/build-lib.sh"  # CLEAN_ENV, name, await, result, clone_start, install_fbk, fbk_plugin_args
 die() { echo "$*" >&2; exit 2; }
 CMD=${1:-}; RUN=${2:-}
 [ -n "$RUN" ] && [ "$RUN" = "$(basename "$RUN")" ] || die "usage: fbk-drive.sh start|turn|close|finish|abort|resume <run> ... (see the top of this file)"
@@ -45,7 +45,7 @@ assets() {  # the assets folder FBK_ASSETS names, exported from that commit on f
   [ -d "$d" ] || { mkdir "$d.new" && git -C "$REPO" archive "$FBK_ASSETS" assets | tar -x -C "$d.new" --strip-components=1 && mv "$d.new" "$d"; } || return 1; echo "$d"
 }
 wf_label() { echo "firebreak $(basename "$A")"; }
-install_arm() { bash "$REPO/installer/install.sh" --target "$W/.claude" --source "$A" > "$L/install.log" 2>&1; }
+install_arm() { install_fbk "$A" "$FBK_ASSETS" "$W" > "$L/install.log" 2>&1; }
 phase_ok() { python3 -c "import json,sys; s=json.load(open('.fbk/$1/state.json')); sys.exit(0 if s.get('phases',{}).get('$2',{}).get('evidence') else 1)" 2>/dev/null; }
 phases_report() {  # for unit $1, from the project folder: each phase's review rounds and reviewers, then accepted or open a phase
   local j now seen=1 ph  # Firebreak's own status command says where the unit is; its state file is read only when that fails
@@ -125,8 +125,8 @@ turn)
     [ -n "$SP" ] && { kill "$SP" 2>/dev/null; wait "$SP" 2>/dev/null; }
     echo $rc > "$f.exit"; echo $(( $(date +%s) - start )) > "$f.seconds"; rm -f "$L/turn.pid"; log "cp$cp $T ended: exit $rc, $(cat "$f.seconds")s"
   }
-  trap ended EXIT; trap 'exit 143' INT TERM; log "cp$cp $T start"
-  "${CLEAN_ENV[@]}" ANTHROPIC_MODEL=claude-opus-5-5 timeout --kill-after=30s 5400 claude -p --setting-sources project,local --settings "$SET" \
+  trap ended EXIT; trap 'exit 143' INT TERM; log "cp$cp $T start"; mapfile -t PLUGIN < <(fbk_plugin_args)
+  "${CLEAN_ENV[@]}" ANTHROPIC_MODEL=claude-opus-5-5 timeout --kill-after=30s 5400 claude -p --setting-sources project,local --settings "$SET" "${PLUGIN[@]}" \
     --permission-mode bypassPermissions --append-system-prompt-file "$K/prompts/fbk/author-system.md" --output-format stream-json --verbose \
     < "$f.prompt" > "$f.jsonl" 2> "$f.err" & await; rc=$?; result "$f"
   echo "=== cp$cp $T: exit $rc, $(( $(date +%s) - start ))s, cost \$$(jq -r '.total_cost_usd // "?"' "$f.json" 2>/dev/null)"

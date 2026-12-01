@@ -7,7 +7,7 @@ These skills run when you ask for them, on their own or in the middle of other w
 A second opinion from a different AI model, which reads a document or a code change cold and reports what it thinks was missed.
 
 - **Use it on:** a document, or with no argument, the current code change.
-- **Setup:** it runs OpenAI's [Codex CLI](https://github.com/openai/codex) without an interactive session, so Codex must be installed and logged in. A project opts in with a `cross_model_review` section in `.claude/automation/config.yml`; without it, the skill stops and says so.
+- **Setup:** it runs OpenAI's [Codex CLI](https://github.com/openai/codex) without an interactive session, so Codex must be installed and logged in. A project opts in with a `cross_model_review` object in `.claude/automation/config.json`, such as `{"cross_model_review": {"enabled": true, "harness": "codex", "model": "gpt-5.5", "effort": "high"}}`; without it, the skill stops and says so.
 - **You get:** findings sorted by severity, for you to weigh and act on.
 
 ## `/fbk-grilling`
