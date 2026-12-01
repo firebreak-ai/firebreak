@@ -2,7 +2,7 @@
 
 ## [0.7.1]
 
-0.7.1 removes the 0.6.0 workflow, which 0.7.0 kept installed but superseded. What stays behaves as before, apart from one small addition to cross-model review and two fixes to the test-cleanup kit runner.
+0.7.1 removes the 0.6.0 workflow, which 0.7.0 kept installed but superseded. What stays behaves as before, apart from one small addition to cross-model review and a few fixes to the test-cleanup kit runner and the installer.
 
 ### Added
 
@@ -24,6 +24,7 @@ An upgrade deletes the removed files and hooks and leaves a project's `.fbk/` fo
 ### Fixed
 
 - **The scoring-kit runner, `run-kit.py`, starts every run clean.** Files git ignores that one run's command writes, such as Python caches, no longer reach the next run, and a run over `--timeout` now stops every process its command started, not only the shell.
+- **An upgrade removes the bytecode caches of the Python files it deletes,** so a removed package's folders no longer linger holding only `__pycache__`.
 
 ## [0.7.0]
 

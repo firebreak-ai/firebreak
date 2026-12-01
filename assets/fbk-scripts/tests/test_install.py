@@ -465,6 +465,21 @@ def test_upgrade_removes_the_folders_its_deletions_leave_empty(sandbox):
     assert (target / "keep.md").is_file()
 
 
+def test_upgrade_removes_bytecode_caches_left_in_the_folders_it_empties(sandbox):
+    target = sandbox.target
+    v1 = {"fbk-scripts/tool.py": "tool\n", "fbk-scripts/old/pkg/helper.py": "retired\n",
+          "fbk-scripts/old/__init__.py": "retired\n"}
+    sandbox.install(make_release(sandbox.root / "v1", v1), target)
+    # Bytecode the retired modules left behind when they ran.
+    write(target / "fbk-scripts/old/pkg/__pycache__/helper.cpython-311.pyc", "bytecode")
+    write(target / "fbk-scripts/old/__pycache__/__init__.cpython-311.pyc", "bytecode")
+
+    sandbox.install(make_release(sandbox.root / "v2", {"fbk-scripts/tool.py": "tool\n"}), target)
+
+    assert not (target / "fbk-scripts/old").exists()
+    assert (target / "fbk-scripts/tool.py").is_file()
+
+
 def test_upgrade_skips_previous_entries_outside_the_target(sandbox):
     target = sandbox.target
     source = make_release(sandbox.root / "release", FILES)

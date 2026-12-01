@@ -473,8 +473,11 @@ for rel in previous:
   [ "${#removed_dirs[@]}" -eq 0 ] && return 0
 
   # rmdir refuses non-empty directories, so a directory still holding user files
-  # (or files the current version ships) survives untouched.
+  # (or files the current version ships) survives untouched. Bytecode caches are
+  # not in the manifest; the removed modules' caches go first so they cannot keep
+  # an otherwise empty directory alive.
   while IFS= read -r empty_dir; do
+    rm -rf "$empty_dir/__pycache__"
     rmdir "$empty_dir" 2>/dev/null || true
   done < <(python3 -c "
 import os, sys
