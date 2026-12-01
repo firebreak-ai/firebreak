@@ -11,6 +11,7 @@ description: >-
   /fbk-build.
 argument-hint: "[request, or path to a file holding it]"
 # Source: the interview and test list are adapted from EXACT Coding's example-mapping and test-list skills (MIT) — https://github.com/marcoemrich/agentic_coding_lab — which build on Matt Wynne's Example Mapping.
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/fbk.py *)
 ---
 
 Every `fbk.py` command below means `python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/fbk.py <command>`, run from the project root.

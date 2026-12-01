@@ -129,3 +129,34 @@ def test_the_cross_model_review_opt_in_command_runs_from_the_plugin_folder(tmp_p
     result = subprocess.run(["bash", "-c", command], cwd=project, capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["status"] == "skipped"
+
+
+# fbk:acceptance
+# test: test_each_skill_grants_itself_the_plugin_access_it_needs
+# rule: Each skill that uses Firebreak's files grants itself read access to the plugin folder and runs of the scripts it uses, and nothing more
+# example: fbk-build allows Read(/${CLAUDE_PLUGIN_ROOT}/**) and Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/fbk.py *).
+# example: fbk-refactor and fbk-test-cleanup allow the Read rule and Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/run-kit.py *).
+# example: fbk-cross-model-review allows the Read rule and Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/cross_review.py *).
+# example: fbk-context-asset-authoring allows only the Read rule.
+# example: fbk-grilling, which uses no plugin file, has no allowed-tools line.
+def allowed_tools(skill):
+    """The skill's allowed-tools rules, as a set; empty when it has no such line."""
+    front = (PLUGIN / "skills" / skill / "SKILL.md").read_text().split("---")[1]
+    line = next((x for x in front.splitlines() if x.startswith("allowed-tools:")), "allowed-tools:")
+    return {rule.strip() for rule in line.split(":", 1)[1].split(",") if rule.strip()}
+
+
+def test_each_skill_grants_itself_the_plugin_access_it_needs():
+    read = "Read(/${CLAUDE_PLUGIN_ROOT}/**)"
+
+    def run(script):
+        return f"Bash(python3 ${{CLAUDE_PLUGIN_ROOT}}/fbk-scripts/{script} *)"
+
+    assert {skill.name: allowed_tools(skill.name) for skill in (PLUGIN / "skills").iterdir()} == {
+        "fbk-build": {read, run("fbk.py")},
+        "fbk-refactor": {read, run("run-kit.py")},
+        "fbk-test-cleanup": {read, run("run-kit.py")},
+        "fbk-cross-model-review": {read, run("cross_review.py")},
+        "fbk-context-asset-authoring": {read},
+        "fbk-grilling": set(),
+    }

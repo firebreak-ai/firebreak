@@ -6,6 +6,7 @@ description: >-
 argument-hint: "[module or directory]"
 disable-model-invocation: true
 # Source: the refactor method is adapted from EXACT Coding's Predictive TDD v1.2 (MIT) — https://github.com/marcoemrich/agentic_coding_lab/tree/main/research/workflow-dev/export/2026-10-29-exact-coding-ptdd-v1.2
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/run-kit.py *)
 ---
 
 Refactor one target the operator chooses. The result is a branch with a commit that changes production code only, and a committed report at `.fbk/refactor/<target>.md` listing every change and trial with run evidence.

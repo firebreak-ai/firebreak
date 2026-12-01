@@ -5,6 +5,7 @@ description: >-
   where a plausible bug would escape, all checked against a scoring kit.
 argument-hint: "[module, directory or test path]"
 disable-model-invocation: true
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/run-kit.py *)
 ---
 
 Clean up the tests for one target the operator chooses. The result is a branch with a test-only commit, a committed report at `.fbk/test-cleanup/<target>.md` explaining every change with run evidence, and, for each production change the operator approves, its own commit.
@@ -35,7 +36,7 @@ Put each question it returns to the operator, then send the answer back to the s
 
 ## 5. Check the result
 
-Run `${CLAUDE_PLUGIN_ROOT}/fbk-scripts/run-kit.py` again yourself, as in the procedure, with a new log folder; it picks up the cleaned-up tests from the working tree. Production code must be unchanged (`git diff` shows test files only). The cleaned-up suite passes on the unchanged code and with every correct rewrite applied, and fails with every wrong version. A wrong version the baseline suite caught and the new suite misses is a lost check, unless the subagent listed it as a follow-up because only a fragile setup reaches it; any other miss is a gap the strengthen pass left. Before treating a miss as a gap, check that some input through the entry points reaches the changed code with a different result; a version none can tell from correct code is equivalent, and is reported as such rather than sent back. Send any miss back to the trim subagent as the rule the escaped wrong version breaks, or the test that failed a correct rewrite, never the kit file itself. When a second attempt still misses, show the operator the results and let them decide.
+Run `python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/run-kit.py` again yourself, as in the procedure, with a new log folder; it picks up the cleaned-up tests from the working tree. Production code must be unchanged (`git diff` shows test files only). The cleaned-up suite passes on the unchanged code and with every correct rewrite applied, and fails with every wrong version. A wrong version the baseline suite caught and the new suite misses is a lost check, unless the subagent listed it as a follow-up because only a fragile setup reaches it; any other miss is a gap the strengthen pass left. Before treating a miss as a gap, check that some input through the entry points reaches the changed code with a different result; a version none can tell from correct code is equivalent, and is reported as such rather than sent back. Send any miss back to the trim subagent as the rule the escaped wrong version breaks, or the test that failed a correct rewrite, never the kit file itself. When a second attempt still misses, show the operator the results and let them decide.
 
 Then read the new tests. Send back any test whose purpose is not clear from its name and body, any that uses a setup the "How tests are written" section of `test-trim.md` rules out, and any that skips itself in some environments while being the only test of its rule, so the subagent rewrites it plainly or lists it as a follow-up.
 

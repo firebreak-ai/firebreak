@@ -5,6 +5,7 @@ description: >-
   that treats the author as unreliable — triaged by severity. Results are
   candidate findings, never verified findings.
 argument-hint: "[document-path or feature-name for a doc review; omit for a code-diff review]"
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/cross_review.py *)
 ---
 
 A cross-model review gets an outside opinion from a different AI model on a document or a code change. The other model reads cold — no authoring history, no prior discussion — and surfaces what it thinks the author missed. Results come back as candidate findings. You decide what to act on.

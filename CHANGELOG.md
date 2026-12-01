@@ -7,7 +7,8 @@
 ### Added
 
 - **Firebreak is a Claude Code plugin,** `firebreak` in the `firebreak-ai` marketplace (this repository). Install in one step from a session with `/plugin install firebreak --marketplace firebreak-ai/firebreak` (Claude Code 2.1.275 or later), or from the shell with `claude plugin marketplace add firebreak-ai/firebreak` then `claude plugin install firebreak@firebreak-ai`, for every project or, with `--scope project`, for one. Skills keep their names, such as `/fbk-build`, and also answer to `/firebreak:fbk-build`.
-- **Plugin checks** in `tests/plugin/`: the manifest and marketplace, that `plugin.json`, `pyproject.toml` and the changelog carry the same version, that every file a skill names exists, and that the cross-model review skill's own command runs from the plugin folder.
+- **Skills allow themselves what they need from the plugin:** each skill that uses Firebreak's files has an `allowed-tools` line that lets it read the plugin folder and run its own script, so a typed `/fbk-build` asks for no permissions. When Claude starts a skill on its own from a plain request, Claude Code asks once to start it.
+- **Plugin checks** in `tests/plugin/`: the manifest and marketplace, each skill's `allowed-tools` line, that `plugin.json`, `pyproject.toml` and the changelog carry the same version, that every file a skill names exists, and that the cross-model review skill's own command runs from the plugin folder.
 
 ### Changed
 
