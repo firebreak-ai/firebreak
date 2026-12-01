@@ -3,7 +3,9 @@
 Every test runs `run-kit.py` as a process, the way the scoring-kit procedure runs it.
 """
 
+import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import time
@@ -152,6 +154,19 @@ def test_nothing_from_one_run_reaches_a_later_run(tmp_path):
                                ("two", "passed"), ("unchanged", "passed")]
 
 
+def test_an_ignored_file_a_command_wrote_does_not_reach_a_later_run(tmp_path):
+    # The command fails when it finds the ignored file and then writes it, so whichever
+    # run comes second fails if the first run's file reaches it.
+    project = make_project(tmp_path, {".gitignore": "cache/\n", "value.txt": "1\n"})
+    kit = make_kit(tmp_path)
+    change_patch(project, kit, "change", "value.txt", "2\n")
+
+    summary = run_kit(project, kit, tmp_path / "out",
+                      "test ! -e cache/written && mkdir -p cache && touch cache/written")
+
+    assert sorted(summary) == [("change", "passed"), ("unchanged", "passed")]
+
+
 def test_the_unchanged_state_runs_first(tmp_path):
     project = make_project(tmp_path, {"value.txt": "unchanged\n"})
     kit = make_kit(tmp_path)
@@ -237,7 +252,6 @@ def test_runs_have_no_time_limit_without_the_option(tmp_path):
     assert summary == [("unchanged", "passed")]
 
 
-
 def test_a_run_over_the_time_limit_is_stopped_and_the_runner_moves_on(tmp_path):
     project = make_project(tmp_path, {"check.sh": "true\n"})
     kit = make_kit(tmp_path)
@@ -253,6 +267,27 @@ def test_a_run_over_the_time_limit_is_stopped_and_the_runner_moves_on(tmp_path):
     assert sorted(summary) == [("quick", "failed (exit 5)"), ("slow", "timed out"),
                                ("unchanged", "passed")]
     assert not process_is_running(int(pid_file.read_text()))
+
+
+def test_a_run_over_the_time_limit_is_stopped_with_every_process_it_started(tmp_path):
+    project = make_project(tmp_path, {"check.sh": "true\n"})
+    kit = make_kit(tmp_path)
+    pid_file = tmp_path / "sleeper.pid"
+    change_patch(project, kit, "slow", "check.sh", f"sleep 60 &\necho $! > '{pid_file}'\nwait\n")
+    started = time.monotonic()
+
+    try:
+        summary = run_kit(project, kit, tmp_path / "out", "sh check.sh", "--timeout", "2")
+
+        assert time.monotonic() - started < 20
+        assert sorted(summary) == [("slow", "timed out"), ("unchanged", "passed")]
+        assert not process_is_running(int(pid_file.read_text()))
+    finally:
+        if pid_file.exists():
+            try:
+                os.kill(int(pid_file.read_text()), signal.SIGKILL)
+            except (ProcessLookupError, ValueError):
+                pass
 
 
 def process_is_running(pid: int) -> bool:

@@ -117,12 +117,33 @@ Held-back part:
 
 ### Possible bugs
 
-The trim found two, each with a test that fails on today's code, kept out of the suite pending the operator's decision:
+The trim found two, each with a test that failed on the code as it was, kept out of the suite for the operator's decision. The operator chose to fix both; see the production change below.
 
 1. **A timed-out command's child processes keep running (rule 10).** The runner stops only the shell it started, so a test process the shell started survives the timeout and keeps running in the copy the next run resets. Shown with a script that starts `sleep 60` in the background, writes its process id and waits, under `--timeout 2`: the sleeper is still running after the runner returns.
 2. **Ignored files a command writes reach later runs (rule 4).** The reset between runs uses `git clean -fdq`, which keeps ignored files, so files such as `__pycache__` and `.pytest_cache` carry from run to run. Shown with a project ignoring `cache/` and a command that fails when `cache/written` exists and then creates it: the second run fails.
 
+### Production change (2026-12-01)
+
+The operator approved fixing both possible bugs. One agent added the two tests, which failed on the old runner for the missing behaviour, then a different agent changed `run-kit.py` until they passed. No rule changed: both fixes make the runner keep rules 4 and 10.
+
+- **The reset between runs also removes ignored files** (`git clean -fdxq`). It runs only in the disposable copy. A command such as `uv run` now rebuilds its environment on each run, which uv's cache keeps short.
+- **The command runs in its own process group, and a timeout stops the whole group.** Its output goes to temporary files rather than pipes, so a process it left behind cannot hold the runner up. This is the pattern the cross-review runner's time limit uses.
+
+New tests: an ignored file one run's command writes does not reach the next run, and a run over the limit leaves no process it started running. The suite has 14 tests in 303 lines.
+
+Kit after the change, with its 22 stale kit files ported to the new code by a new kit agent and 2 wrong versions added for the fixes (ignored files kept by the reset; only the shell stopped on a timeout):
+
+| | After the change |
+| --- | --- |
+| Working part: correct rewrites that broke tests | 0 of 9 |
+| Working part: wrong versions caught | 20 of 20 |
+| Held-back part: correct rewrites that broke tests | 0 of 4 |
+| Held-back part: wrong versions caught | 8 of 9 |
+
+The new ignored-file test also catches the held-back reset that keeps new folders. The one miss left is `git apply --ignore-whitespace` (rule 7).
+
 ### Follow-ups
 
-- The two held-back misses above: no test makes a kit file add a file inside a new folder, and none gives a kit file whose context differs from the code only in spacing.
+- No test gives a kit file whose context differs from the code only in spacing, so a runner that applies kit files loosely passes (rule 7).
+- The runner stops a command's process group only on a timeout. A command that finishes but leaves a background process running leaves it alive, and it could change files during a later run (rule 4). Stopping the group after every run would close this.
 - The time-limit test's process check reads `/proc`, so it is Linux-only, like the cross-review runner's.

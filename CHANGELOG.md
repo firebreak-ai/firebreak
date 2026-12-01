@@ -2,7 +2,7 @@
 
 ## [0.7.1]
 
-0.7.1 removes the 0.6.0 workflow, which 0.7.0 kept installed but superseded. What stays behaves as before, apart from one small addition to cross-model review.
+0.7.1 removes the 0.6.0 workflow, which 0.7.0 kept installed but superseded. What stays behaves as before, apart from one small addition to cross-model review and two fixes to the test-cleanup kit runner.
 
 ### Added
 
@@ -20,6 +20,10 @@ An upgrade deletes the removed files and hooks and leaves a project's `.fbk/` fo
 
 - **Cross-model review runs a standalone script,** `fbk-scripts/cross_review.py`, and takes its review criteria from its own reference guide.
 - **The refactor and test-integrity guides** moved to `fbk-docs/refactor.md` and `fbk-docs/test-integrity.md`.
+
+### Fixed
+
+- **The scoring-kit runner, `run-kit.py`, starts every run clean.** Files git ignores that one run's command writes, such as Python caches, no longer reach the next run, and a run over `--timeout` now stops every process its command started, not only the shell.
 
 ## [0.7.0]
 
