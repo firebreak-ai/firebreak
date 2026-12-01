@@ -27,7 +27,7 @@ claude plugin install firebreak@firebreak-ai
 
 This installs it for you in every project. To install it for one project only, add `--scope project`; that records it in the project's `.claude/settings.json`, so teammates who trust the project are offered it too. Run `/reload-plugins` or restart Claude Code afterwards.
 
-Skills appear as `/fbk-build`, `/fbk-refactor` and so on; the full names such as `/firebreak:fbk-build` also work.
+Skills appear as `/fbk-build`, `/fbk-refactor` and so on; the full names such as `/firebreak:fbk-build` also work. If Claude starts a Firebreak skill on its own, Claude Code asks once before running it; typing the skill's name skips that.
 
 Update with `claude plugin update firebreak@firebreak-ai`. Remove it with `claude plugin uninstall firebreak@firebreak-ai`.
 
