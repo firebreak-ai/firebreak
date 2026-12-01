@@ -1,6 +1,6 @@
 # Architecture overview
 
-Firebreak brings Claude Code skills, their guides and a few Python scripts to a target repository. The target application does not import Firebreak. Installation places assets in a project's or the operator's `.claude/` directory.
+Firebreak brings Claude Code skills, their guides and a few Python scripts to a target repository. The target application does not import Firebreak. It is a Claude Code plugin: Claude Code installs the `assets/` folder for the operator or for one project.
 
 ## The build workflow
 
@@ -20,13 +20,17 @@ The tool does not read test code, judge a test body, or judge the structure of t
 
 ## Other skills
 
-- **`fbk-cross-model-review`** sends a document or a diff to a different model through the Codex CLI and reports candidate findings. `cross_review.py` checks the project's opt-in, runs Codex and writes the report; it runs with the Python environment the installer creates in `fbk-scripts/.venv`, because it reads YAML.
+- **`fbk-cross-model-review`** sends a document or a diff to a different model through the Codex CLI and reports candidate findings. `cross_review.py` checks the project's opt-in in `.claude/automation/config.json`, runs Codex and writes the report.
 - **`fbk-grilling`** settles open decisions one question at a time.
 - **`fbk-context-asset-authoring`** is the guide for writing skills, rules, agents and other context assets, used when working on Firebreak itself.
 
 ## Installation
 
-The installer copies `assets/` into the target and records every file in a manifest. An upgrade removes files the new release no longer ships and takes back its own unchanged settings, keeping the operator's additions. It never touches a project's `.fbk/` folder. Firebreak installs no hooks.
+`assets/` is the plugin folder, named `firebreak`, with its manifest in `assets/.claude-plugin/plugin.json`. The repository is also the plugin's marketplace, `firebreak-ai`, listed in `.claude-plugin/marketplace.json`, so `claude plugin install firebreak@firebreak-ai` installs it and Claude Code updates and removes it. The marketplace serves `main`, which moves only on a release, and the version in `plugin.json` matches the changelog's.
+
+Skills find Firebreak's files through `${CLAUDE_PLUGIN_ROOT}`, which Claude Code replaces with the plugin's installed folder in a skill's text; the guides link to each other by paths relative to themselves. The scripts use only Python's standard library, so they run with `python3` and the plugin needs no setup step. Firebreak ships no settings, rules or hooks, and never touches a project's `.fbk/` folder.
+
+Up to 0.7.2 a script, `installer/install.sh`, copied `assets/` into a `.claude/` folder; each release's tag still carries its own.
 
 The 0.6.0 workflow, with its phases, runtime and hooks, was removed in 0.7.1. It is in git history, and the `v0.7.0` tag is the last release that carries it.
 

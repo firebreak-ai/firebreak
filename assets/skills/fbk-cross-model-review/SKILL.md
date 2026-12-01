@@ -7,12 +7,6 @@ description: >-
 argument-hint: "[document-path or feature-name for a doc review; omit for a code-diff review]"
 ---
 
-Resolve the installed Firebreak directory: use `${CLAUDE_PROJECT_DIR:-$PWD}/.claude`
-if it contains `fbk-scripts/cross_review.py`; otherwise use `$HOME/.claude`. When
-`CLAUDE_PROJECT_DIR` is unset, run from the project root. Resolve `firebreak_dir` in each
-shell invocation, as shown in the first command example; shell variables do not
-persist between tool calls.
-
 A cross-model review gets an outside opinion from a different AI model on a document or a code change. The other model reads cold — no authoring history, no prior discussion — and surfaces what it thinks the author missed. Results come back as candidate findings. You decide what to act on.
 
 ## 1. Check the opt-in first
@@ -20,11 +14,7 @@ A cross-model review gets an outside opinion from a different AI model on a docu
 Before doing anything else, run:
 
 ```bash
-firebreak_dir="${CLAUDE_PROJECT_DIR:-$PWD}/.claude"
-if [ ! -f "$firebreak_dir/fbk-scripts/cross_review.py" ]; then
-    firebreak_dir="$HOME/.claude"
-fi
-"$firebreak_dir/fbk-scripts/.venv/bin/python" "$firebreak_dir/fbk-scripts/cross_review.py" --check-opt-in --project-root <root>
+python3 "${CLAUDE_PLUGIN_ROOT}/fbk-scripts/cross_review.py" --check-opt-in --project-root <root>
 ```
 
 If the returned JSON has `"status": "skipped"`, this project has not opted in to cross-model review. Stop here and tell the user the project has not enabled cross-model review. Present no findings.
@@ -64,11 +54,7 @@ See `references/cross-model-review-guide.md` for the full prompt template and ou
 With the prompt file written, invoke the runner:
 
 ```bash
-firebreak_dir="${CLAUDE_PROJECT_DIR:-$PWD}/.claude"
-if [ ! -f "$firebreak_dir/fbk-scripts/cross_review.py" ]; then
-    firebreak_dir="$HOME/.claude"
-fi
-"$firebreak_dir/fbk-scripts/.venv/bin/python" "$firebreak_dir/fbk-scripts/cross_review.py" --prompt-file <p> --review-type <slug> --report-dir <dir> --project-root <root> --target-label <text>
+python3 "${CLAUDE_PLUGIN_ROOT}/fbk-scripts/cross_review.py" --prompt-file <p> --review-type <slug> --report-dir <dir> --project-root <root> --target-label <text>
 ```
 
 - `<p>` — path to the prompt file from step 4.

@@ -20,11 +20,11 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 STATUSES = ("passed", "failed", "error", "skipped")
-PYTHON_TARGETS = ["tests", "../../tests/reporting"]
+PYTHON_TARGETS = ["tests", "../../tests/reporting", "../../tests/plugin"]
 # Keep path/group policy here, independent of collection and product code.
 PYTHON_FAMILIES = {
     "build": ("test_fbk",),
-    "installer": ("test_install", "test_uninstall"),
+    "plugin": ("test_plugin",),
     "review": ("test_cross_review",),
 }
 PLUGIN = '''def pytest_collection_modifyitems(items):
@@ -337,13 +337,13 @@ def run(root, suites, output_parent, python_prefix=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", action="append", choices=("python", "installer", "lint"))
+    parser.add_argument("--suite", action="append", choices=("python", "lint"))
     parser.add_argument("--output-dir", type=Path, default=ROOT / "test-results")
     args = parser.parse_args()
     def interrupted(signum, frame):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, interrupted)
-    return run(ROOT, list(dict.fromkeys(args.suite or ["python", "installer", "lint"])), args.output_dir)
+    return run(ROOT, list(dict.fromkeys(args.suite or ["python", "lint"])), args.output_dir)
 
 
 if __name__ == "__main__":

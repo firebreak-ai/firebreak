@@ -47,7 +47,7 @@ Every term used in firebreak artifacts shapes downstream agent behavior. Mislead
 
 ### cross-model review
 
-**Definition**: A second-opinion review of a document or code change by a different external model (e.g. Codex / GPT-5.5) through the `fbk-cross-model-review` skill. It produces candidate findings, not verified findings: the session reads each against its source before acting on it. Opt-in only — enabling it sends the reviewed content to the external third-party model. Configured via the `cross_model_review` block in `.claude/automation/config.yml`.
+**Definition**: A second-opinion review of a document or code change by a different external model (e.g. Codex / GPT-5.5) through the `fbk-cross-model-review` skill. It produces candidate findings, not verified findings: the session reads each against its source before acting on it. Opt-in only — enabling it sends the reviewed content to the external third-party model. Configured via the `cross_model_review` object in `.claude/automation/config.json`.
 
 **LLM priors activated**: "Cross-model" signals multi-model comparison, which is the intended reading. Risk: read as implying the external model's findings are lower-quality or should be down-weighted — they are ordinary candidate findings, held to the same verification bar. "Review" activates general review-process priors; the "candidate findings" qualification is load-bearing and distinguishes this from a verified quality verdict.
 
@@ -112,3 +112,9 @@ Every term used in firebreak artifacts shapes downstream agent behavior. Mislead
 **Definition**: The refactor of the whole change after its last test passes, following the same refactor guide as the refactor after each test. A fresh subagent does it by default. Called the "tidy-up" before 0.7.0; the tool's `--tidy` flag keeps that name.
 
 **LLM priors activated**: "Final" signals the last step before the report, intended. "Refactor" carries the prior of structure-only change, intended: behaviour and tests stay as they are.
+
+### plugin and marketplace
+
+**Definition**: Claude Code's own terms. A plugin is a folder of skills and support files that Claude Code installs, updates and removes; Firebreak's plugin is the `assets/` folder, named `firebreak`. A marketplace is a catalog of plugins in a git repository; this repository is the `firebreak-ai` marketplace, so Firebreak installs as `firebreak@firebreak-ai`. `${CLAUDE_PLUGIN_ROOT}` in a skill's text is replaced with the plugin's installed folder.
+
+**LLM priors activated**: "Plugin" signals an optional add-on to a host program, intended. "Marketplace" suggests buying and selling; here it is only a catalog file, with nothing for sale.

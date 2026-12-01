@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lint check for the Python that Firebreak installs: check.py [--lower]
 
-Scope: every Python file under assets/fbk-scripts outside a tests folder, and installer/merge-settings.py.
+Scope: every Python file under assets/fbk-scripts outside a tests folder.
 Rules (ruff, one pinned version): likely bugs (F, B), complexity above 10 (C901), catch-everything handlers
 (BLE001), subprocess calls with no failure check (PLW1510), files opened without being closed (SIM115).
 
@@ -33,7 +33,7 @@ def files():
         cwd=ROOT, capture_output=True, text=True, check=True,
     ).stdout.split("\n")
     scripts = [f for f in listed if f and "tests" not in Path(f).parts and (ROOT / f).is_file()]
-    return sorted([*scripts, "installer/merge-settings.py"])
+    return sorted(scripts)
 
 
 def findings():

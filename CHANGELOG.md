@@ -2,6 +2,23 @@
 
 ## [0.7.3]
 
+0.7.3 makes Firebreak a Claude Code plugin. Claude Code installs, updates and removes it; the copy installer is gone.
+
+### Added
+
+- **Firebreak is a Claude Code plugin,** `firebreak` in the `firebreak-ai` marketplace (this repository). Install with `claude plugin marketplace add firebreak-ai/firebreak` then `claude plugin install firebreak@firebreak-ai`, for every project or, with `--scope project`, for one. Skills keep their names, such as `/fbk-build`, and also answer to `/firebreak:fbk-build`.
+- **Plugin checks** in `tests/plugin/`: the manifest and marketplace, that `plugin.json`, `pyproject.toml` and the changelog carry the same version, that every file a skill names exists, and that the cross-model review skill's own command runs from the plugin folder.
+
+### Changed
+
+- **Cross-model review reads `.claude/automation/config.json`** in place of `config.yml`, with the same settings as JSON. A project with only the old `config.yml` gets a failure that names it, rather than having review quietly switched off.
+- **Skills find Firebreak's files through the plugin folder,** and the guides link to each other by paths relative to themselves. The scripts need only Python 3.11 or later; `uv` and PyYAML are no longer needed.
+- **The benchmark kit loads a plugin version with `--plugin-dir`,** from a copy in the test project, and installs a version from before 0.7.3 with that commit's own installer.
+
+### Removed
+
+- **`installer/install.sh` and `installer/merge-settings.py`,** with their tests and CI job. To move from 0.7.2 or earlier, delete `skills/fbk-*`, `fbk-docs/`, `fbk-scripts/` and `.firebreak-manifest.json` from `~/.claude` or the project's `.claude`, then install the plugin. The `v0.7.0` tag still carries the old workflow and its installer.
+
 ## [0.7.2]
 
 0.7.2 renames the main workflow so its names say what it is for. It behaves as before.

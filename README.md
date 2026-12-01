@@ -10,17 +10,28 @@ My evaluations focus on Python and Golang, but the framework is specifically lan
 
 ## Install
 
-Requires [Claude Code](https://docs.anthropic.com/en/docs/claude-code), Python 3.11+, and [`uv`](https://docs.astral.sh/uv/).
+Requires [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and Python 3.11+.
 
-```bash
-# For every project (~/.claude/)
-curl -fsSL https://raw.githubusercontent.com/firebreak-ai/firebreak/main/installer/install.sh | bash
+Firebreak is a Claude Code plugin. On Claude Code 2.1.275 or later, install it in one step from inside a session:
 
-# For one project
-curl -fsSL https://raw.githubusercontent.com/firebreak-ai/firebreak/main/installer/install.sh | bash -s -- --target ./my-project/.claude
+```
+/plugin install firebreak --marketplace firebreak-ai/firebreak
 ```
 
-Restart Claude Code afterwards. Run the installer again to upgrade. Add `--dry-run` to preview, or `--uninstall --target <installation>` to remove it.
+Or, from the shell, add its marketplace, then install it:
+
+```bash
+claude plugin marketplace add firebreak-ai/firebreak
+claude plugin install firebreak@firebreak-ai
+```
+
+This installs it for you in every project. To install it for one project only, add `--scope project`; that records it in the project's `.claude/settings.json`, so teammates who trust the project are offered it too. Run `/reload-plugins` or restart Claude Code afterwards.
+
+Skills appear as `/fbk-build`, `/fbk-refactor` and so on; the full names such as `/firebreak:fbk-build` also work.
+
+Update with `claude plugin update firebreak@firebreak-ai`. Remove it with `claude plugin uninstall firebreak@firebreak-ai`.
+
+**Upgrading from 0.7.2 or earlier,** which used `install.sh`: delete the copied files before installing the plugin. They are `skills/fbk-*`, `fbk-docs/`, `fbk-scripts/` and `.firebreak-manifest.json` in `~/.claude`, or in the project's `.claude`. Cross-model review now reads `.claude/automation/config.json` in place of `config.yml`: copy the same settings across as JSON.
 
 ## Build a change
 
@@ -126,7 +137,7 @@ The benchmark kit and its method are in [`benchmark/maintainability`](benchmark/
 
 Up to 0.7.0, Firebreak also installed the 0.6.0 workflow: five phase skills (intent, design, spec, breakdown and implementation), spec review, and seven on-request skills (code review, fresh eyes, quality scan, test review, doc reconcile, council and improve), all driven by hook scripts. It cost more time and money than its results justified, as the evaluation above shows, and it added complexity and scope creep. 0.7.1 removes it, leaving one way to build and the standalone skills above. Cross-model review, grilling and context asset authoring are the pieces of the old set that stay.
 
-Some of what was removed may come back, reworked and evaluated first: design, as a skill for architecture; code review; and improve, reading the retrospectives `/fbk-build` keeps. To install the last release with the old workflow, set `FIREBREAK_GITHUB_BRANCH=v0.7.0` before running the installer.
+Some of what was removed may come back, reworked and evaluated first: design, as a skill for architecture; code review; and improve, reading the retrospectives `/fbk-build` keeps. To use the last release with the old workflow, check out `v0.7.0` and run its `installer/install.sh`.
 
 ## Documentation and feedback
 

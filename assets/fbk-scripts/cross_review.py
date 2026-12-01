@@ -21,11 +21,6 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-try:
-    import yaml
-except ImportError:
-    yaml = None  # handled at runtime — config read returns failed if yaml unavailable
-
 
 # ---------------------------------------------------------------------------
 # Public interface required by tests
@@ -49,7 +44,8 @@ def _timestamp() -> str:
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-_CONFIG_REL = os.path.join(".claude", "automation", "config.yml")
+_CONFIG_REL = os.path.join(".claude", "automation", "config.json")
+_OLD_CONFIG_REL = os.path.join(".claude", "automation", "config.yml")
 _AUTH_MARKERS = ("401", "unauthorized", "not logged in", "login")
 _SAFE_CHAR = re.compile(r"[^A-Za-z0-9._-]")
 _DEFAULT_TIMEOUT_SECONDS = 600
@@ -68,32 +64,33 @@ def _safe_header(value: str) -> str:
 
 
 def _load_config(project_root: str) -> tuple[dict | None, str | None]:
-    """Load and parse .claude/automation/config.yml from project_root.
+    """Load and parse .claude/automation/config.json from project_root.
 
     Returns (config_dict, error_cause):
     - (dict, None)  on success (may be empty dict)
-    - (None, cause) on parse error
-    - ({}, None)    when file is absent
+    - ({}, None)    when the file is absent or empty
+    - (None, cause) when only the old config.yml is present
+    - (None, cause) when the file cannot be read or parsed, or its root is not a JSON object
     """
-    if yaml is None:
-        return None, "PyYAML not available; install pyyaml"
-
     config_path = os.path.join(project_root, _CONFIG_REL)
     if not os.path.exists(config_path):
+        if os.path.exists(os.path.join(project_root, _OLD_CONFIG_REL)):
+            return None, (
+                f"{_OLD_CONFIG_REL} is no longer read; move its settings to "
+                f"{_CONFIG_REL} as JSON"
+            )
         return {}, None
 
     try:
         with open(config_path, encoding="utf-8") as fh:
-            data = yaml.safe_load(fh)
-    except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+            text = fh.read()
+        data = json.loads(text) if text.strip() else {}
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
         return None, f"config parse error: {exc}"
 
-    if data is None:
-        # Empty file → treated as absent config (skip downstream).
-        return {}, None
     if not isinstance(data, dict):
-        # A non-mapping root (e.g. a bare `true` or a list) is malformed config.
-        return None, "config root is malformed: expected a mapping"
+        # A non-object root (e.g. a bare `true` or a list) is malformed config.
+        return None, "config root is malformed: expected a JSON object"
     return data, None
 
 

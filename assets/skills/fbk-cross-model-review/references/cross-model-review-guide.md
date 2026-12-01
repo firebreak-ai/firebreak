@@ -122,15 +122,7 @@ the model can only read files under the project root, so a path outside it is in
 ## (d) Config-read and skip check
 
 Before composing the prompt or invoking the runner, check whether the project has
-opted in:
-
-```bash
-firebreak_dir="${CLAUDE_PROJECT_DIR:-$PWD}/.claude"
-if [ ! -f "$firebreak_dir/fbk-scripts/cross_review.py" ]; then
-    firebreak_dir="$HOME/.claude"
-fi
-"$firebreak_dir/fbk-scripts/.venv/bin/python" "$firebreak_dir/fbk-scripts/cross_review.py" --check-opt-in --project-root <root>
-```
+opted in, with the `--check-opt-in` command in step 1 of the skill.
 
 - **`status: skipped`** (block absent or `enabled` not true): skip the cross-model review
   entirely. Emit the skipped outcome (see section e) and stop. Do not invoke the runner.
@@ -143,15 +135,7 @@ fi
 The `cross_model_review` block may also set `timeout_seconds` (default 600) to give
 long reviews more time.
 
-Once the target is gathered and the prompt written, invoke the runner:
-
-```bash
-firebreak_dir="${CLAUDE_PROJECT_DIR:-$PWD}/.claude"
-if [ ! -f "$firebreak_dir/fbk-scripts/cross_review.py" ]; then
-    firebreak_dir="$HOME/.claude"
-fi
-"$firebreak_dir/fbk-scripts/.venv/bin/python" "$firebreak_dir/fbk-scripts/cross_review.py" --prompt-file <p> --review-type <slug> --report-dir <dir> --project-root <root> --target-label <text>
-```
+Once the target is gathered and the prompt written, invoke the runner with the command in step 5 of the skill.
 
 `<slug>` is `fresh-eyes` for a document review or `code-review` for a code change. Branch on
 the returned JSON `status` (`success` / `skipped` / `failed`) exactly as in section (e); the
