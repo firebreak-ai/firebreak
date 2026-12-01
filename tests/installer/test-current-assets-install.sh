@@ -45,67 +45,33 @@ setup_mock_home
 HOME="$MOCK_HOME" fbk_run "install" bash "$INSTALL_SCRIPT" --source "$PROJECT_ROOT/assets" --target "$MOCK_HOME/.claude" >/dev/null 2>&1
 INSTALL_EXIT=$?
 
-# Installer exits 0
-if [ "$INSTALL_EXIT" -eq 0 ]; then
-  ok "Installer exits 0"
+if [ "$INSTALL_EXIT" -ne 0 ]; then
+  not_ok "installer exits 0" "exit code: $INSTALL_EXIT"
+  echo "1..$TOTAL"
+  exit 1
+fi
+ok "installer exits 0"
+
+# Exactly the six skills of this release are installed.
+INSTALLED_SKILLS=$(ls "$MOCK_HOME/.claude/skills" 2>/dev/null | tr '\n' ' ')
+EXPECTED_SKILLS="fbk-context-asset-authoring fbk-cross-model-review fbk-grilling fbk-refactor fbk-test-cleanup fbk-testplan "
+if [ "$INSTALLED_SKILLS" = "$EXPECTED_SKILLS" ]; then
+  ok "exactly the six skills are installed"
 else
-  not_ok "Installer exits 0" "exit code: $INSTALL_EXIT"
+  not_ok "exactly the six skills are installed" "found: $INSTALLED_SKILLS"
 fi
 
-
-# New skills installed
-if [ -f "$MOCK_HOME/.claude/skills/fbk-intent/SKILL.md" ]; then
-  ok "fbk-intent skill installed"
-else
-  not_ok "fbk-intent skill installed" "file not found"
-fi
-
-if [ -f "$MOCK_HOME/.claude/skills/fbk-design/SKILL.md" ]; then
-  ok "fbk-design skill installed"
-else
-  not_ok "fbk-design skill installed" "file not found"
-fi
-
-if [ -f "$MOCK_HOME/.claude/skills/fbk-grilling/SKILL.md" ]; then
-  ok "fbk-grilling skill installed"
-else
-  not_ok "fbk-grilling skill installed" "file not found"
-fi
-
-if [ -f "$MOCK_HOME/.claude/skills/fbk-fresh-eyes/SKILL.md" ]; then
-  ok "fbk-fresh-eyes skill installed"
-else
-  not_ok "fbk-fresh-eyes skill installed" "file not found"
-fi
-
-if [ -f "$MOCK_HOME/.claude/skills/fbk-quality-scan/SKILL.md" ]; then
-  ok "fbk-quality-scan skill installed"
-else
-  not_ok "fbk-quality-scan skill installed" "file not found"
-fi
-
-if [ -f "$MOCK_HOME/.claude/skills/fbk-test-review/SKILL.md" ]; then
-  ok "fbk-test-review skill installed"
-else
-  not_ok "fbk-test-review skill installed" "file not found"
-fi
-
-for f in skills/fbk-refactor/SKILL.md fbk-docs/workflow/refactor.md skills/fbk-test-cleanup/SKILL.md skills/fbk-test-cleanup/test-trim.md fbk-docs/scoring-kit/procedure.md fbk-docs/scoring-kit/kit-writer.md fbk-scripts/run-kit.py; do
-  if [ -f "$MOCK_HOME/.claude/$f" ]; then
-    ok "$f installed"
-  else
-    not_ok "$f installed" "file not found"
-  fi
+# Every file the skills and guides send a session to, including the test-list flow.
+MISSING=""
+for f in skills/fbk-refactor/SKILL.md fbk-docs/refactor.md skills/fbk-test-cleanup/SKILL.md skills/fbk-test-cleanup/test-trim.md fbk-docs/test-integrity.md fbk-docs/scoring-kit/procedure.md fbk-docs/scoring-kit/kit-writer.md fbk-scripts/run-kit.py skills/fbk-cross-model-review/SKILL.md skills/fbk-cross-model-review/references/cross-model-review-guide.md fbk-scripts/cross_review.py skills/fbk-grilling/SKILL.md skills/fbk-context-asset-authoring/SKILL.md fbk-docs/fbk-context-assets.md \
+         skills/fbk-testplan/SKILL.md fbk-scripts/testplan.py fbk-docs/testplan/plan.md fbk-docs/testplan/build.md fbk-docs/testplan/build-one-context.md fbk-docs/testplan/steps.md fbk-docs/testplan/steps-own-tests.md fbk-docs/testplan/test-author.md fbk-docs/testplan/test-review.md; do
+  [ -f "$MOCK_HOME/.claude/$f" ] || MISSING="$MISSING $f"
 done
-
-# The test-list flow: its skill, the tool, and every guide the skill and the guides send a session to.
-for f in skills/fbk-testplan/SKILL.md fbk-scripts/testplan.py fbk-docs/testplan/plan.md fbk-docs/testplan/build.md fbk-docs/testplan/build-one-context.md fbk-docs/testplan/steps.md fbk-docs/testplan/steps-own-tests.md fbk-docs/testplan/test-author.md fbk-docs/testplan/test-review.md; do
-  if [ -f "$MOCK_HOME/.claude/$f" ]; then
-    ok "$f installed"
-  else
-    not_ok "$f installed" "file not found"
-  fi
-done
+if [ -z "$MISSING" ]; then
+  ok "every file the skills name is installed"
+else
+  not_ok "every file the skills name is installed" "missing:$MISSING"
+fi
 
 # The installed tool starts a plan in each way of building the plan guide offers.
 if HOME="$MOCK_HOME" fbk_run "start a test-list plan each way" python3 - "$MOCK_HOME/.claude" <<'PYEOF'
@@ -135,79 +101,21 @@ else
   not_ok "installed testplan.py starts a plan in one session and with separate subagents"
 fi
 
-# Reviewer role text installed; deprecated agent files are not
-if [ -f "$MOCK_HOME/.claude/fbk-docs/review/researcher-role.md" ]; then
-  ok "fbk-docs/review/researcher-role.md installed"
+# The 0.6.0 runtime is gone: no hooks, no agents, no dispatcher.
+if HOME="$MOCK_HOME" python3 -c "import json,sys; sys.exit(1 if json.load(open('$MOCK_HOME/.claude/settings.json')).get('hooks') else 0)"; then
+  ok "no hooks installed"
 else
-  not_ok "fbk-docs/review/researcher-role.md installed" "file not found"
+  not_ok "no hooks installed" "settings.json has hooks"
 fi
 
-DEPRECATED_INSTALLED=$(find "$MOCK_HOME/.claude/agents" -name '*.deprecated-*' 2>/dev/null)
-if [ -z "$DEPRECATED_INSTALLED" ]; then
-  ok "no deprecated agent file installed"
+PRESENT=""
+for f in agents fbk-scripts/fbk.py fbk-scripts/fbk; do
+  [ ! -e "$MOCK_HOME/.claude/$f" ] || PRESENT="$PRESENT $f"
+done
+if [ -z "$PRESENT" ]; then
+  ok "no 0.6.0 agents or dispatcher installed"
 else
-  not_ok "no deprecated agent file installed" "found: $DEPRECATED_INSTALLED"
-fi
-
-if [ -f "$MOCK_HOME/.claude/fbk-docs/fbk-review-lenses/fresh-eyes-lens.md" ]; then
-  ok "fbk-review-lenses/fresh-eyes-lens.md installed"
-else
-  not_ok "fbk-review-lenses/fresh-eyes-lens.md installed" "file not found"
-fi
-
-# New routed docs installed
-if [ -f "$MOCK_HOME/.claude/fbk-docs/workflow/intent.md" ]; then
-  ok "workflow/intent.md installed"
-else
-  not_ok "workflow/intent.md installed" "file not found"
-fi
-
-if [ -f "$MOCK_HOME/.claude/fbk-docs/workflow/design.md" ]; then
-  ok "workflow/design.md installed"
-else
-  not_ok "workflow/design.md installed" "file not found"
-fi
-
-if [ -f "$MOCK_HOME/.claude/fbk-docs/workflow/handoffs.md" ]; then
-  ok "workflow/handoffs.md installed"
-else
-  not_ok "workflow/handoffs.md installed" "file not found"
-fi
-
-
-# The installed dispatcher lists the test checkpoint command.
-if HOME="$MOCK_HOME" fbk_run "list installed commands" python3 "$MOCK_HOME/.claude/fbk-scripts/fbk.py" --help 2>/dev/null | grep -qx '  test-checkpoint'; then
-  ok "installed dispatcher lists test-checkpoint"
-else
-  not_ok "installed dispatcher lists test-checkpoint" "command missing from fbk.py --help"
-fi
-
-# Exercise the installed hook commands through their real entry point.
-if HOME="$MOCK_HOME" fbk_run "execute installed hooks" python3 - "$MOCK_HOME/.claude" <<'PYEOF'
-import json, os, subprocess, sys
-from pathlib import Path
-root = Path(sys.argv[1])
-project = root.parent / 'hook-project'
-project.mkdir()
-dispatcher = root / 'fbk-scripts/fbk.py'
-result = subprocess.run([sys.executable, str(dispatcher), 'workflow-init', '--root', str(project)], capture_output=True, text=True)
-assert result.returncode == 0, result.stderr
-settings = json.loads((root / 'settings.json').read_text())
-for event, groups in settings['hooks'].items():
-    # Expansion needs an actual unit; the lifecycle suite covers transition payloads.
-    payload = {'hook_event_name': event, 'cwd': str(project), 'session_id': 'installed-hook'}
-    for group in groups:
-        for hook in group['hooks']:
-            result = subprocess.run(hook['command'], shell=True, cwd=project,
-                                    input=json.dumps(payload), text=True, capture_output=True)
-            assert result.returncode == 0, (event, result.stderr)
-events = project / '.fbk/runtime/events.jsonl'
-assert events.is_file(), 'installed hooks did not record workflow activity'
-PYEOF
-then
-  ok "installed hooks execute and record current workflow activity"
-else
-  not_ok "installed hooks execute and record current workflow activity"
+  not_ok "no 0.6.0 agents or dispatcher installed" "found:$PRESENT"
 fi
 
 # Phase 2: Uninstall

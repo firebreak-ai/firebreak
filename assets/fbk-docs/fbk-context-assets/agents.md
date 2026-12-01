@@ -101,10 +101,6 @@ An effective persona has three components:
 
 The persona defines what quality the output demonstrates. The spawn prompt defines what the task is and what format to use. Quality bars and anti-defaults belong in the persona; task details, output format, and workflow steps belong in the spawn prompt. When both address the same concern, the persona's quality bar takes precedence.
 
-### Reference implementations
-
-The researcher and challenger role documents (`fbk-docs/review/researcher-role.md` and `fbk-docs/review/challenger-role.md`) are the canonical examples of the activation-focused pattern. They are role text that a review skill includes in full in a round contributor's instructions, not agent definitions, and the pattern holds either way. The challenger is especially concise — role activation line, two quality outcomes, no section headings — demonstrating the minimal effective persona.
-
 ### What not to include
 
 Do not include:

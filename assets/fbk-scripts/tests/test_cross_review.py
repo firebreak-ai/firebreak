@@ -1,791 +1,546 @@
-"""Unit tests for fbk.cross_review — the `fbk cross-review` runner."""
+"""Tests for cross_review.py, the cross-model review runner.
 
-import io
+Every test runs the runner as a process, the way the skill runs it, with a
+stand-in `codex` program first on PATH. The stand-in records the arguments and
+standard input it received, writes a chosen text to its `-o` output file,
+prints chosen standard output and error, and exits with a chosen code.
+"""
+
 import json
+import os
+import re
+import signal
 import subprocess
 import sys
-from contextlib import redirect_stdout
+import time
 from pathlib import Path
-from unittest import mock
 
 import pytest
+import yaml
 
-import fbk.cross_review as _cross_review_mod
+
+RUNNER = Path(__file__).resolve().parents[1] / "cross_review.py"
+
+OPTED_IN = {
+    "enabled": True,
+    "harness": "codex",
+    "model": "gpt-5.5",
+    "effort": "high",
+}
+
+FAKE_CODEX = """\
+import json, os, sys, time
+args = sys.argv[1:]
+with open(os.environ["FAKE_CODEX_LOG"], "w") as log:
+    json.dump({"args": args, "stdin": sys.stdin.read()}, log)
+output = os.environ.get("FAKE_CODEX_OUTPUT")
+if output is not None and "-o" in args:
+    with open(args[args.index("-o") + 1], "w") as out:
+        out.write(output)
+sys.stdout.write(os.environ.get("FAKE_CODEX_STDOUT", ""))
+sys.stderr.write(os.environ.get("FAKE_CODEX_STDERR", ""))
+sys.stdout.flush()
+sys.stderr.flush()
+pidfile = os.environ.get("FAKE_CODEX_CHILD_PIDFILE")
+if pidfile:
+    # A long-lived child that shares codex's output pipes.
+    import subprocess
+    subprocess.Popen([sys.executable, "-c",
+        "import os, sys, time; open(sys.argv[1], 'w').write(str(os.getpid())); time.sleep(30)",
+        pidfile])
+    while not os.path.exists(pidfile) or not open(pidfile).read():
+        time.sleep(0.01)
+time.sleep(float(os.environ.get("FAKE_CODEX_SLEEP", "0")))
+sys.exit(int(os.environ.get("FAKE_CODEX_EXIT", "0")))
+"""
+
+
+def run_bounded(argv, timeout=60, **kwargs):
+    """Run a process in its own session; on timeout kill its whole group."""
+    proc = subprocess.Popen(
+        argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        start_new_session=True, **kwargs,
+    )
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.communicate()
+        raise
+    return subprocess.CompletedProcess(argv, proc.returncode, stdout, stderr)
+
+
+class Project:
+    """A project folder with a config, a prompt file, a report folder and a stand-in codex."""
+
+    def __init__(self, root: Path):
+        self.root = root / "project"
+        self.root.mkdir()
+        self.reports = root / "reports"
+        self.prompt = self.root / "prompt.md"
+        self.prompt.write_text("Review this change.\n")
+        self.bin = root / "bin"
+        self.bin.mkdir()
+        self.empty_bin = root / "empty-bin"
+        self.empty_bin.mkdir()
+        self.codex_log = root / "codex-log.json"
+        codex = self.bin / "codex"
+        codex.write_text(f"#!{sys.executable}\n{FAKE_CODEX}")
+        codex.chmod(0o755)
+
+    def config(self, block=None, *, raw=None):
+        """Write the config: `block` as the cross_model_review value, or `raw` text."""
+        path = self.root / ".claude" / "automation" / "config.yml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(raw if raw is not None else yaml.safe_dump({"cross_model_review": block}))
+
+    def run(self, *args, codex_on_path=True, output="# Review\n\nLooks fine.\n",
+            exit_code=0, stdout="", stderr="", review=True, review_type="spec",
+            label="the spec", sleep=0, env_extra=None):
+        """Run the runner; return its parsed result after checking the result contract."""
+        argv = [sys.executable, str(RUNNER), "--project-root", str(self.root)]
+        if review:
+            argv += ["--prompt-file", str(self.prompt), "--report-dir", str(self.reports),
+                     "--review-type", review_type, "--target-label", label]
+        argv += list(args)
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith(("FAKE_CODEX", "FBK_CROSS_REVIEW"))}
+        env["PATH"] = str(self.bin if codex_on_path else self.empty_bin)
+        env["FAKE_CODEX_LOG"] = str(self.codex_log)
+        env["FAKE_CODEX_EXIT"] = str(exit_code)
+        env["FAKE_CODEX_STDOUT"] = stdout
+        env["FAKE_CODEX_STDERR"] = stderr
+        env["FAKE_CODEX_SLEEP"] = str(sleep)
+        if output is not None:
+            env["FAKE_CODEX_OUTPUT"] = output
+        env.update(env_extra or {})
+        proc = run_bounded(argv, env=env)
+        return check_result(proc)
+
+    def codex_call(self):
+        """The arguments and standard input codex received, or None when it never ran."""
+        if not self.codex_log.exists():
+            return None
+        return json.loads(self.codex_log.read_text())
+
+    def report_folder_files(self):
+        return sorted(self.reports.iterdir()) if self.reports.exists() else []
+
+
+def check_result(proc):
+    """Exit 0 and exactly one JSON object with status, report_path and cause."""
+    assert proc.returncode == 0, f"exit {proc.returncode}\n{proc.stdout}\n{proc.stderr}"
+    result = json.loads(proc.stdout)
+    assert isinstance(result, dict), proc.stdout
+    assert {"status", "report_path", "cause"} <= result.keys(), result
+    assert result["status"] in ("success", "skipped", "failed"), result
+    return result
+
+
+@pytest.fixture
+def project(tmp_path):
+    return Project(tmp_path)
+
+
+def assert_failed_without_trace(project, result):
+    """A failure with a cause, no report, nothing left in the report folder."""
+    assert result["status"] == "failed", result
+    assert result["cause"], result
+    assert result["report_path"] is None, result
+    assert project.report_folder_files() == []
 
 
 # ---------------------------------------------------------------------------
-# Paths
+# The result
 # ---------------------------------------------------------------------------
 
-_REPO_ROOT = Path(__file__).parent.parent.parent.parent  # assets/fbk-scripts → repo root
-_FBK_PY = Path(__file__).parent.parent / "fbk.py"
+def test_help_prints_usage_and_exits_0(project):
+    proc = run_bounded([sys.executable, str(RUNNER), "--help"])
+    assert proc.returncode == 0
+    assert "usage" in proc.stdout.lower()
+
+
+def test_unknown_argument_gives_failed(project):
+    project.config(OPTED_IN)
+    result = project.run("--no-such-flag")
+    assert result["status"] == "failed", result
+    assert project.codex_call() is None
+
+
+def test_unexpected_error_still_gives_one_json_result(project):
+    # A prompt file that is not valid UTF-8 is not handled by any named check.
+    project.config(OPTED_IN)
+    project.prompt.write_bytes(b"\xff\xfe review \x80\n")
+    project.run()
+
 
 # ---------------------------------------------------------------------------
-# Helpers
+# Opt-in
 # ---------------------------------------------------------------------------
 
-# IF-D-01 defines exactly four fields: enabled, harness, model, effort.
-# prompt_file, report_dir, review_type are NOT config fields — they come from CLI.
-_MINIMAL_CONFIG = {
-    "cross_model_review": {
-        "enabled": True,
-        "harness": "codex",
-        "model": "gpt-5.5",
-        "effort": "high",
-    }
+NOT_OPTED_IN = {
+    "no config file": None,
+    "empty config file": "",
+    "no cross_model_review block": "other: 1\n",
+    "no enabled field": "cross_model_review:\n  harness: codex\n  model: m\n  effort: high\n",
+    "enabled false": "cross_model_review:\n  enabled: false\n",
+    "enabled no": "cross_model_review:\n  enabled: no\n",
+    "enabled the string true": "cross_model_review:\n  enabled: 'true'\n",
+    "enabled the string false": "cross_model_review:\n  enabled: 'false'\n",
+    "enabled the number 1": "cross_model_review:\n  enabled: 1\n",
+    "enabled null": "cross_model_review:\n  enabled:\n",
 }
 
 
-def _write_config(tmp_path: Path, block: dict | str) -> Path:
-    """Write a .claude/automation/config.yml into tmp_path; return the file path.
-
-    Pass a dict to get a valid YAML structure, or a raw string for malformed
-    YAML scenarios.
-    """
-    config_dir = tmp_path / ".claude" / "automation"
-    config_dir.mkdir(parents=True, exist_ok=True)
-    config_file = config_dir / "config.yml"
-
-    if isinstance(block, str):
-        config_file.write_text(block)
-    else:
-        import yaml
-        config_file.write_text(yaml.dump(block))
-
-    return config_file
+def write_raw_config(project, raw):
+    if raw is not None:
+        project.config(raw=raw)
 
 
-def _write_prompt(tmp_path: Path, content: str = "Review this code.\n") -> Path:
-    """Write a non-empty prompt file and return its path."""
-    prompt_file = tmp_path / ".claude" / "automation" / "cross-review-prompt.md"
-    prompt_file.parent.mkdir(parents=True, exist_ok=True)
-    prompt_file.write_text(content)
-    return prompt_file
+@pytest.mark.parametrize("raw", NOT_OPTED_IN.values(), ids=NOT_OPTED_IN.keys())
+def test_not_opted_in_review_is_skipped_without_running_codex(project, raw):
+    write_raw_config(project, raw)
+    result = project.run()
+    assert result["status"] == "skipped", result
+    assert result["report_path"] is None
+    assert project.codex_call() is None
+    assert project.report_folder_files() == []
 
 
-def _run_main(tmp_path: Path, extra_argv: list[str] | None = None) -> tuple[int | None, dict]:
-    """Invoke fbk.cross_review.main() with sys.argv pointing at tmp_path project root.
-
-    Returns (exit_code_or_None, parsed_json_output).
-    exit_code_or_None is None when main() returns 0 (correct), the SystemExit
-    code when a non-zero SystemExit escapes (incorrect per spec), or the integer
-    return value when main() returns something other than 0 (also incorrect).
-
-    Raises AssertionError when stdout is not parseable JSON — callers that
-    expect valid JSON can rely on this.
-    """
-    argv = ["cross-review", "--project-root", str(tmp_path)]
-    if extra_argv:
-        argv += extra_argv
-
-    captured = io.StringIO()
-    exit_code = None
-
-    with mock.patch.object(sys, "argv", argv):
-        with redirect_stdout(captured):
-            try:
-                return_value = _cross_review_mod.main()
-                # A non-zero return is also a failure of the always-exit-0 contract.
-                if return_value != 0:
-                    exit_code = return_value
-            except SystemExit as exc:
-                exit_code = exc.code
-
-    output = captured.getvalue().strip()
-    try:
-        parsed = json.loads(output)
-    except json.JSONDecodeError as exc:
-        pytest.fail(
-            f"Expected JSON from argv={argv!r}; exit_code={exit_code!r}; "
-            f"stdout={output!r}; decode error: {exc}"
-        )
-    return exit_code, parsed
+@pytest.mark.parametrize("raw", NOT_OPTED_IN.values(), ids=NOT_OPTED_IN.keys())
+def test_not_opted_in_check_is_skipped_with_no_cause(project, raw):
+    write_raw_config(project, raw)
+    result = project.run("--check-opt-in", review=False)
+    assert result == {**result, "status": "skipped", "report_path": None, "cause": None}
+    assert project.codex_call() is None
 
 
-# ---------------------------------------------------------------------------
-# Opt-in checks (absent block, disabled)
-# ---------------------------------------------------------------------------
+def test_not_opted_in_is_skipped_before_checking_prompt_harness_or_codex(project):
+    project.config({"enabled": False, "harness": "other"})
+    result = project.run(review=False, codex_on_path=False)
+    assert result["status"] == "skipped", result
+    assert result["report_path"] is None
 
-class TestOptIn:
 
-    def test_absent_block_yields_skipped(self, tmp_path):
-        """No cross_model_review block in config → status skipped, no report."""
-        _write_config(tmp_path, {})  # config exists but has no cross_model_review key
-        exit_code, result = _run_main(tmp_path)
-
-        assert result["status"] == "skipped"
-        assert result.get("report_path") is None
-        assert exit_code is None, f"main() must not raise SystemExit; got code {exit_code}"
-
-    def test_enabled_false_yields_skipped(self, tmp_path):
-        """cross_model_review.enabled: false → status skipped."""
-        cfg = {**_MINIMAL_CONFIG}
-        cfg["cross_model_review"] = {**cfg["cross_model_review"], "enabled": False}
-        _write_config(tmp_path, cfg)
-
-        exit_code, result = _run_main(tmp_path)
-
-        assert result["status"] == "skipped"
-        assert exit_code is None
+@pytest.mark.parametrize("spelling", ["true", "True", "yes", "on"])
+def test_yaml_true_in_any_spelling_opts_in(project, spelling):
+    project.config(raw=f"cross_model_review:\n  enabled: {spelling}\n")
+    result = project.run("--check-opt-in", review=False)
+    assert result["status"] == "success", result
 
 
 # ---------------------------------------------------------------------------
 # Malformed config
 # ---------------------------------------------------------------------------
 
-class TestMalformedConfig:
-
-    def test_malformed_yaml_yields_failed_valid_json(self, tmp_path):
-        """Unparseable YAML → status failed; output is valid JSON; no non-zero SystemExit."""
-        _write_config(tmp_path, "cross_model_review:\n  enabled: [unclosed")
-
-        exit_code, result = _run_main(tmp_path)  # _run_main asserts JSON validity
-
-        assert result["status"] == "failed"
-        assert exit_code is None, (
-            f"main() must return 0 even on bad config; got SystemExit({exit_code})"
-        )
-
-
-# ---------------------------------------------------------------------------
-# Config field validation
-# ---------------------------------------------------------------------------
-
-class TestConfigValidation:
+MALFORMED = {
+    "invalid YAML": "cross_model_review:\n  enabled: [unclosed\n",
+    "top level a list": "- cross_model_review\n",
+    "top level a boolean": "true\n",
+    "block a boolean": "cross_model_review: true\n",
+    "block a list": "cross_model_review:\n  - enabled\n",
+    "block a string": "cross_model_review: enabled\n",
+    "block false": "cross_model_review: false\n",
+    "block zero": "cross_model_review: 0\n",
+    "block an empty list": "cross_model_review: []\n",
+    "block an empty string": "cross_model_review: ''\n",
+}
 
 
-    def test_model_missing_yields_failed_naming_field(self, tmp_path):
-        """enabled: true with model absent → status failed; cause names the field."""
-        cfg = dict(_MINIMAL_CONFIG)
-        block = {k: v for k, v in cfg["cross_model_review"].items() if k != "model"}
-        cfg["cross_model_review"] = block
-        _write_config(tmp_path, cfg)
-
-        exit_code, result = _run_main(tmp_path)
-
-        assert result["status"] == "failed"
-        assert "model" in (result.get("cause") or ""), (
-            f"cause should name the missing field 'model'; got: {result.get('cause')!r}"
-        )
-        assert exit_code is None
-
-    def test_effort_missing_yields_failed_naming_field(self, tmp_path):
-        """enabled: true with effort absent → status failed; cause names the field."""
-        cfg = dict(_MINIMAL_CONFIG)
-        block = {k: v for k, v in cfg["cross_model_review"].items() if k != "effort"}
-        cfg["cross_model_review"] = block
-        _write_config(tmp_path, cfg)
-
-        exit_code, result = _run_main(tmp_path)
-
-        assert result["status"] == "failed"
-        assert "effort" in (result.get("cause") or ""), (
-            f"cause should name the missing field 'effort'; got: {result.get('cause')!r}"
-        )
-        assert exit_code is None
+@pytest.mark.parametrize("mode", ["review", "check-opt-in"])
+@pytest.mark.parametrize("raw", MALFORMED.values(), ids=MALFORMED.keys())
+def test_malformed_config_fails_with_a_cause(project, raw, mode):
+    project.config(raw=raw)
+    if mode == "review":
+        result = project.run()
+    else:
+        result = project.run("--check-opt-in", review=False)
+    assert_failed_without_trace(project, result)
+    assert project.codex_call() is None
 
 
 # ---------------------------------------------------------------------------
-# Precondition failures (codex not found, missing/empty prompt)
+# Opt-in check
 # ---------------------------------------------------------------------------
 
-
-# ---------------------------------------------------------------------------
-# Subprocess outcome handling
-# ---------------------------------------------------------------------------
-
-class TestSubprocessOutcomes:
-
-    def _successful_run_mock(self, output_content: str = "# Review\n\nLooks good.\n"):
-        """Return a mock for subprocess.run where codex writes non-empty output."""
-
-        def _fake_run(cmd, **kwargs):
-            # Write the output file that the runner passes via --output flag (or similar).
-            # The runner is expected to pass an output-file path; we find it in cmd.
-            out_path = None
-            for i, arg in enumerate(cmd):
-                if arg in ("--output", "-o") and i + 1 < len(cmd):
-                    out_path = Path(cmd[i + 1])
-                    break
-            if out_path is not None:
-                out_path.parent.mkdir(parents=True, exist_ok=True)
-                out_path.write_text(output_content)
-            completed = mock.MagicMock()
-            completed.returncode = 0
-            completed.stdout = output_content
-            completed.stderr = ""
-            return completed
-
-        return _fake_run
-
-    def test_nonzero_returncode_yields_failed_no_report(self, tmp_path):
-        """Codex exits non-zero → status failed, no report file."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-        prompt_path = _write_prompt(tmp_path)
-
-        failed_proc = mock.MagicMock()
-        failed_proc.returncode = 1
-        failed_proc.stdout = "error output"
-        failed_proc.stderr = ""
-
-        with mock.patch("shutil.which", return_value="/usr/bin/codex"):
-            with mock.patch("subprocess.run", return_value=failed_proc):
-                exit_code, result = _run_main(
-                    tmp_path, extra_argv=["--prompt-file", str(prompt_path)]
-                )
-
-        assert result["status"] == "failed"
-        assert result.get("report_path") is None
-        assert exit_code is None
-        # No report and no temp file may be left on disk (report-dir defaults to project root).
-        assert not list(tmp_path.glob("fbk-cross-review-*.md"))
-        assert not list(tmp_path.glob("*.tmp"))
-
-    def test_empty_output_file_yields_failed_no_report(self, tmp_path):
-        """Codex exits 0 but output file is whitespace-only → status failed, no report."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-        prompt_path = _write_prompt(tmp_path)
-
-        with mock.patch("shutil.which", return_value="/usr/bin/codex"):
-            with mock.patch("subprocess.run", side_effect=self._successful_run_mock(output_content="   \n")):
-                exit_code, result = _run_main(
-                    tmp_path, extra_argv=["--prompt-file", str(prompt_path)]
-                )
-
-        assert result["status"] == "failed"
-        assert result.get("report_path") is None
-        assert exit_code is None
-        assert not list(tmp_path.glob("fbk-cross-review-*.md"))
-        assert not list(tmp_path.glob("*.tmp"))
-
-    def test_timeout_expired_yields_failed(self, tmp_path):
-        """subprocess.TimeoutExpired → status failed; cause names the timeout."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-        prompt_path = _write_prompt(tmp_path)
-
-        with mock.patch("shutil.which", return_value="/usr/bin/codex"):
-            with mock.patch("subprocess.run", side_effect=subprocess.TimeoutExpired("codex", 300)):
-                exit_code, result = _run_main(
-                    tmp_path, extra_argv=["--prompt-file", str(prompt_path)]
-                )
-
-        assert result["status"] == "failed"
-        cause = result.get("cause") or ""
-        assert "timeout" in cause.lower(), (
-            f"cause should mention timeout; got: {cause!r}"
-        )
-        assert result.get("report_path") is None
-        assert not list(tmp_path.glob("fbk-cross-review-*.md"))
-        assert not list(tmp_path.glob("*.tmp"))
-        assert exit_code is None
+@pytest.mark.parametrize("codex_on_path", [True, False], ids=["codex", "no codex"])
+def test_opt_in_check_reports_success_without_checking_anything_else(project, codex_on_path):
+    # Opted in, but every review setting is wrong and there is no prompt file.
+    project.config({"enabled": True, "harness": "other", "effort": "bad value",
+                    "timeout_seconds": "abc"})
+    result = project.run("--check-opt-in", review=False, codex_on_path=codex_on_path)
+    assert result == {**result, "status": "success", "report_path": None, "cause": None}
+    assert project.codex_call() is None
 
 
 # ---------------------------------------------------------------------------
-# Auth-marker scan (failure path only)
+# Required settings
 # ---------------------------------------------------------------------------
 
-class TestAuthMarkerScan:
+@pytest.mark.parametrize("harness", ["claude", None], ids=["other harness", "no harness"])
+def test_harness_other_than_codex_fails(project, harness):
+    block = {**OPTED_IN, "harness": harness}
+    project.config(block)
+    result = project.run()
+    assert_failed_without_trace(project, result)
+    assert "harness" in result["cause"].lower()
+    assert project.codex_call() is None
 
-    @pytest.mark.parametrize("marker", ["401", "unauthorized", "not logged in", "login"])
-    def test_auth_marker_in_stdout_yields_failed_with_login_hint(self, tmp_path, marker):
-        """Auth marker in failed run's stdout → status failed; cause mentions codex login."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-        prompt_path = _write_prompt(tmp_path)
 
-        failed_proc = mock.MagicMock()
-        failed_proc.returncode = 1
-        failed_proc.stdout = f"Error: {marker} — please authenticate"
-        failed_proc.stderr = ""
+@pytest.mark.parametrize("field", ["model", "effort"])
+@pytest.mark.parametrize("value", ["absent", ""], ids=["missing", "empty"])
+def test_missing_model_or_effort_fails_naming_the_field(project, field, value):
+    block = dict(OPTED_IN)
+    if value == "absent":
+        del block[field]
+    else:
+        block[field] = value
+    project.config(block)
+    result = project.run()
+    assert_failed_without_trace(project, result)
+    assert field in result["cause"].lower()
+    assert project.codex_call() is None
 
-        with mock.patch("shutil.which", return_value="/usr/bin/codex"):
-            with mock.patch("subprocess.run", return_value=failed_proc):
-                exit_code, result = _run_main(
-                    tmp_path, extra_argv=["--prompt-file", str(prompt_path)]
-                )
 
-        assert result["status"] == "failed"
-        cause = result.get("cause") or ""
-        assert "codex login" in cause.lower(), (
-            f"cause should reference 'codex login' for auth marker {marker!r}; got: {cause!r}"
-        )
+@pytest.mark.parametrize("effort", ['high"', "high x", "high;id", "hi$(id)", "high\n", "h,i"])
+def test_effort_outside_the_allowed_characters_fails(project, effort):
+    project.config({**OPTED_IN, "effort": effort})
+    result = project.run()
+    assert_failed_without_trace(project, result)
+    assert project.codex_call() is None
 
-    @pytest.mark.parametrize("marker", ["401", "unauthorized", "not logged in", "login"])
-    def test_auth_marker_in_stderr_yields_failed_with_login_hint(self, tmp_path, marker):
-        """Auth marker in failed run's stderr → status failed; cause mentions codex login."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-        prompt_path = _write_prompt(tmp_path)
 
-        failed_proc = mock.MagicMock()
-        failed_proc.returncode = 1
-        failed_proc.stdout = ""
-        failed_proc.stderr = f"{marker}: authentication required"
+@pytest.mark.parametrize("timeout", [0, -5, 1.5, "abc", True, False],
+                         ids=["zero", "negative", "fraction", "string", "true", "false"])
+def test_timeout_seconds_not_a_whole_number_above_zero_fails(project, timeout):
+    project.config({**OPTED_IN, "timeout_seconds": timeout})
+    result = project.run()
+    assert_failed_without_trace(project, result)
+    assert "timeout_seconds" in result["cause"]
+    assert project.codex_call() is None
 
-        with mock.patch("shutil.which", return_value="/usr/bin/codex"):
-            with mock.patch("subprocess.run", return_value=failed_proc):
-                exit_code, result = _run_main(
-                    tmp_path, extra_argv=["--prompt-file", str(prompt_path)]
-                )
 
-        assert result["status"] == "failed"
-        cause = result.get("cause") or ""
-        assert "codex login" in cause.lower(), (
-            f"cause should reference 'codex login' for stderr marker {marker!r}; got: {cause!r}"
-        )
+def test_missing_prompt_file_argument_fails(project):
+    project.config(OPTED_IN)
+    result = project.run("--report-dir", str(project.reports), review=False)
+    assert_failed_without_trace(project, result)
+    assert project.codex_call() is None
 
-    def test_auth_marker_in_successful_run_is_ignored(self, tmp_path):
-        """Auth marker in successful run's output → status success (scan is failure-path-only)."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-        prompt_path = _write_prompt(tmp_path)
-        report_dir = tmp_path / "reports"
 
-        def _fake_run(cmd, **kwargs):
-            out_path = None
-            for i, arg in enumerate(cmd):
-                if arg in ("--output", "-o") and i + 1 < len(cmd):
-                    out_path = Path(cmd[i + 1])
-                    break
-            if out_path is not None:
-                out_path.parent.mkdir(parents=True, exist_ok=True)
-                out_path.write_text("# Review\n\nlogin required context here.\n\nFindings: none.\n")
-            completed = mock.MagicMock()
-            completed.returncode = 0
-            completed.stdout = "# Review\n\nlogin required context here.\n"
-            completed.stderr = ""
-            return completed
+@pytest.mark.parametrize("prompt", [None, "", "  \n\t\n"], ids=["no file", "empty", "whitespace"])
+def test_prompt_file_missing_or_blank_fails(project, prompt):
+    project.config(OPTED_IN)
+    if prompt is None:
+        project.prompt.unlink()
+    else:
+        project.prompt.write_text(prompt)
+    result = project.run()
+    assert_failed_without_trace(project, result)
+    assert project.codex_call() is None
 
-        fake_ts = mock.MagicMock(return_value="2026-01-01-120000")
 
-        with mock.patch("shutil.which", return_value="/usr/bin/codex"):
-            with mock.patch("subprocess.run", side_effect=_fake_run):
-                with mock.patch("os.replace", side_effect=lambda src, dst: Path(src).rename(dst)):
-                    with mock.patch.object(
-                        _cross_review_mod, "_timestamp", fake_ts
-                    ) if hasattr(_cross_review_mod, "_timestamp") else mock.patch(
-                        "fbk.cross_review._timestamp", fake_ts, create=True
-                    ):
-                        exit_code, result = _run_main(
-                            tmp_path,
-                            extra_argv=[
-                                "--prompt-file", str(prompt_path),
-                                "--report-dir", str(report_dir),
-                                "--review-type", "spec",
-                            ],
-                        )
-
-        assert result["status"] == "success", (
-            "A successful run containing 'login' in its output must still be status success; "
-            "auth-marker scan must only run on failure path"
-        )
-        assert result["report_path"] is not None and Path(result["report_path"]).exists(), (
-            "the success contract must still write a report for this adversarial case"
-        )
+def test_codex_not_on_path_fails(project):
+    project.config(OPTED_IN)
+    result = project.run(codex_on_path=False)
+    assert_failed_without_trace(project, result)
 
 
 # ---------------------------------------------------------------------------
-# Success path — report written
+# Running Codex
 # ---------------------------------------------------------------------------
 
-class TestSuccessPath:
+def test_codex_receives_the_settings_read_only_sandbox_and_prompt(project):
+    # `sandbox` is not a setting; the read-only sandbox is fixed.
+    project.config({**OPTED_IN, "effort": "x.Y_9-z", "sandbox": "danger-full-access",
+                    "timeout_seconds": 30})
+    project.prompt.write_text("Review this.\nSecond line.\n")
+    result = project.run()
+    assert result["status"] == "success", result
+    call = project.codex_call()
+    args = call["args"]
 
-    def _fake_run_writing(self, output_text: str):
-        """Return a side_effect function that writes output_text to the --output path."""
+    def value_after(flag):
+        return args[args.index(flag) + 1]
 
-        def _inner(cmd, **kwargs):
-            out_path = None
-            for i, arg in enumerate(cmd):
-                if arg in ("--output", "-o") and i + 1 < len(cmd):
-                    out_path = Path(cmd[i + 1])
-                    break
-            if out_path is not None:
-                out_path.parent.mkdir(parents=True, exist_ok=True)
-                out_path.write_text(output_text)
-            result = mock.MagicMock()
-            result.returncode = 0
-            result.stdout = output_text
-            result.stderr = ""
-            return result
-
-        return _inner
-
-    def test_success_uses_cross_review_model_not_default(self, tmp_path):
-        """Distinctive cross_model_review.model (gpt-5.5) appears in filename and header; body = Codex output."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)  # model is gpt-5.5
-        prompt_path = _write_prompt(tmp_path)
-        report_dir = tmp_path / "reports"
-
-        codex_body = "# Cross-Model Review\n\nAll good.\n"
-        fake_ts = "2026-01-01-120000"
-
-        with mock.patch("shutil.which", return_value="/usr/bin/codex"):
-            with mock.patch("subprocess.run", side_effect=self._fake_run_writing(codex_body)):
-                with mock.patch("os.replace", side_effect=lambda src, dst: Path(src).rename(dst)):
-                    with mock.patch(
-                        "fbk.cross_review._timestamp", return_value=fake_ts, create=True
-                    ):
-                        exit_code, result = _run_main(
-                            tmp_path,
-                            extra_argv=[
-                                "--prompt-file", str(prompt_path),
-                                "--report-dir", str(report_dir),
-                                "--review-type", "spec",
-                            ],
-                        )
-
-        assert result["status"] == "success"
-        report_path = result.get("report_path")
-        assert report_path is not None, "report_path must be set on success"
-
-        report_file = Path(report_path)
-        assert report_file.exists(), f"Report file must exist at {report_path}"
-
-        filename = report_file.name
-        assert "gpt-5.5" in filename or "gpt-5-5" in filename, (
-            f"Model name must appear in filename; got: {filename}"
-        )
-        content = report_file.read_text()
-        assert "gpt-5.5" in content or "gpt-5-5" in content, (
-            "Model name must appear in the report header"
-        )
-        assert codex_body.strip() in content, "Report body must contain the Codex output"
-        assert exit_code is None
+    assert args[0] == "exec"
+    assert value_after("-m") == "gpt-5.5"
+    assert value_after("-c") == 'model_reasoning_effort="x.Y_9-z"'
+    assert value_after("-C") == str(project.root)
+    assert value_after("-s") == "read-only"
+    assert "danger-full-access" not in args
+    assert "--skip-git-repo-check" in args
+    assert value_after("--color") == "never"
+    assert value_after("-o")
+    assert "-" in args
+    assert call["stdin"] == "Review this.\nSecond line.\n"
 
 
-    def test_write_failure_yields_failed_no_leftover_files(self, tmp_path):
-        """os.replace raising → status failed, returns 0, no report file and no temp file left behind."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-        prompt_path = _write_prompt(tmp_path)
-        report_dir = tmp_path / "reports"
-
-        with mock.patch("shutil.which", return_value="/usr/bin/codex"):
-            with mock.patch("subprocess.run", side_effect=self._fake_run_writing("# Review\n\nOK\n")):
-                with mock.patch("os.replace", side_effect=OSError("disk full")):
-                    with mock.patch("fbk.cross_review._timestamp", return_value="2026-01-01-120002", create=True):
-                        exit_code, result = _run_main(
-                            tmp_path,
-                            extra_argv=[
-                                "--prompt-file", str(prompt_path),
-                                "--report-dir", str(report_dir),
-                            ],
-                        )
-
-        assert result["status"] == "failed"
-        assert exit_code is None, "main() must return 0 even on write failure"
-
-        if report_dir.exists():
-            leftover_reports = list(report_dir.glob("fbk-cross-review-*.md"))
-            assert leftover_reports == [], (
-                f"No report files should remain after write failure; found: {leftover_reports}"
-            )
-            leftover_temps = list(report_dir.glob("*.tmp"))
-            assert leftover_temps == [], (
-                f"No temp files should remain after write failure; found: {leftover_temps}"
-            )
+def test_codex_runs_without_a_shell(project):
+    marker = project.root / "shell-ran"
+    model = f"m $(touch {marker}); touch {marker} `touch {marker}`"
+    project.config({**OPTED_IN, "model": model})
+    project.run()
+    args = project.codex_call()["args"]
+    assert args[args.index("-m") + 1] == model
+    assert not marker.exists()
 
 
 # ---------------------------------------------------------------------------
-# Subprocess construction
+# Failed runs and the login hint
 # ---------------------------------------------------------------------------
 
-class TestSubprocessConstruction:
-
-    def test_subprocess_called_as_list_no_shell(self, tmp_path):
-        """Codex is invoked as a list (not a string), without shell=True, with model and effort as discrete args."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-        prompt_path = _write_prompt(tmp_path)
-        report_dir = tmp_path / "reports"
-
-        call_record: list = []
-
-        def _capturing_run(cmd, **kwargs):
-            call_record.append({"cmd": cmd, "kwargs": kwargs})
-            # Write a minimal output file so the runner reaches the success path.
-            out_path = None
-            for i, arg in enumerate(cmd if isinstance(cmd, list) else []):
-                if arg in ("--output", "-o") and i + 1 < len(cmd):
-                    out_path = Path(cmd[i + 1])
-                    break
-            if out_path is not None:
-                out_path.parent.mkdir(parents=True, exist_ok=True)
-                out_path.write_text("# Review\n\nOK\n")
-            result = mock.MagicMock()
-            result.returncode = 0
-            result.stdout = "# Review\n\nOK\n"
-            result.stderr = ""
-            return result
-
-        with mock.patch("shutil.which", return_value="/usr/bin/codex"):
-            with mock.patch("subprocess.run", side_effect=_capturing_run):
-                with mock.patch("os.replace", side_effect=lambda src, dst: Path(src).rename(dst)):
-                    with mock.patch("fbk.cross_review._timestamp", return_value="2026-01-01-120003", create=True):
-                        _run_main(
-                            tmp_path,
-                            extra_argv=[
-                                "--prompt-file", str(prompt_path),
-                                "--report-dir", str(report_dir),
-                            ],
-                        )
-
-        assert call_record, "subprocess.run must have been called"
-        call = call_record[0]
-        cmd = call["cmd"]
-
-        assert isinstance(cmd, list), (
-            f"Codex must be invoked with a list, not a string; got: {type(cmd).__name__}"
-        )
-        assert call["kwargs"].get("shell") is not True, (
-            "subprocess.run must not be called with shell=True"
-        )
-
-        # Prove DISCRETE argv elements — a one-element list holding a composed
-        # command string would satisfy a substring check but break the contract.
-        assert len(cmd) > 5, f"argv must be discrete elements, not a composed string; got: {cmd}"
-        assert cmd[0] == "codex" and cmd[1] == "exec", (
-            f"argv must start with discrete ['codex', 'exec', ...]; got: {cmd}"
-        )
-        assert cmd[cmd.index("-m") + 1] == "gpt-5.5", (
-            f"model must be the discrete element after -m; got: {cmd}"
-        )
-        # effort is the value of the -c element, exactly model_reasoning_effort="high"
-        assert cmd[cmd.index("-c") + 1] == 'model_reasoning_effort="high"', (
-            f"effort must be a single discrete -c element; got: {cmd}"
-        )
+FAILED_RUNS = {
+    "non-zero exit": {"exit_code": 1},
+    "non-zero exit with output": {"exit_code": 2, "output": "# Review\n\nPartial.\n"},
+    "whitespace output": {"output": "  \n\t\n"},
+    "no output file": {"output": None},
+}
 
 
-# ---------------------------------------------------------------------------
-# Filename collision — second file gets -2 suffix
-# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("run", FAILED_RUNS.values(), ids=FAILED_RUNS.keys())
+def test_failed_codex_run_gives_failed_and_no_report(project, run):
+    project.config(OPTED_IN)
+    result = project.run(**run)
+    assert_failed_without_trace(project, result)
 
-class TestFilenameCollision:
 
-    def test_collision_appends_suffix(self, tmp_path):
-        """Two successful reviews with same timestamp → both files exist; second has -2 suffix."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-        prompt_path = _write_prompt(tmp_path)
-        report_dir = tmp_path / "reports"
+@pytest.mark.parametrize("stream", ["stdout", "stderr"])
+@pytest.mark.parametrize("marker", ["HTTP 401", "Unauthorized", "NOT LOGGED IN", "Please Login"])
+@pytest.mark.parametrize("run", [{"exit_code": 1}, {"output": " \n"}], ids=["exit 1", "blank output"])
+def test_failed_run_with_auth_words_suggests_codex_login(project, stream, marker, run):
+    project.config(OPTED_IN)
+    result = project.run(**run, **{stream: f"error: {marker}\n"})
+    assert_failed_without_trace(project, result)
+    assert "codex login" in result["cause"]
 
-        call_count = [0]
 
-        def _fake_run(cmd, **kwargs):
-            call_count[0] += 1
-            out_path = None
-            for i, arg in enumerate(cmd if isinstance(cmd, list) else []):
-                if arg in ("--output", "-o") and i + 1 < len(cmd):
-                    out_path = Path(cmd[i + 1])
-                    break
-            if out_path is not None:
-                out_path.parent.mkdir(parents=True, exist_ok=True)
-                out_path.write_text(f"# Review {call_count[0]}\n\nOK\n")
-            result = mock.MagicMock()
-            result.returncode = 0
-            result.stdout = f"# Review {call_count[0]}\n\nOK\n"
-            result.stderr = ""
-            return result
+def test_codex_run_past_the_time_limit_fails(project):
+    # Codex writes a full report, then runs past the 1-second limit.
+    project.config({**OPTED_IN, "timeout_seconds": 1})
+    result = project.run(sleep=3)
+    assert_failed_without_trace(project, result)
+    assert re.search(r"timeout|timed out", result["cause"].lower()), result
 
-        fixed_ts = "2026-01-01-120004"
-        extra = [
-            "--prompt-file", str(prompt_path),
-            "--report-dir", str(report_dir),
-        ]
 
-        with mock.patch("shutil.which", return_value="/usr/bin/codex"):
-            with mock.patch("subprocess.run", side_effect=_fake_run):
-                with mock.patch("os.replace", side_effect=lambda src, dst: Path(src).rename(dst)):
-                    with mock.patch("fbk.cross_review._timestamp", return_value=fixed_ts, create=True):
-                        exit_code1, result1 = _run_main(tmp_path, extra_argv=extra)
+def process_is_running(pid):
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+    return state != "Z"
 
-                    with mock.patch("fbk.cross_review._timestamp", return_value=fixed_ts, create=True):
-                        exit_code2, result2 = _run_main(tmp_path, extra_argv=extra)
 
-        assert result1["status"] == "success"
-        assert result2["status"] == "success"
+def test_timeout_stops_codex_and_the_processes_it_started(project, tmp_path):
+    project.config({**OPTED_IN, "timeout_seconds": 1})
+    pidfile = tmp_path / "child.pid"
+    child = None
+    try:
+        started = time.monotonic()
+        result = project.run(sleep=30, env_extra={"FAKE_CODEX_CHILD_PIDFILE": str(pidfile)})
+        elapsed = time.monotonic() - started
+        child = int(pidfile.read_text())
+        assert_failed_without_trace(project, result)
+        assert re.search(r"timeout|timed out", result["cause"].lower()), result
+        assert elapsed < 10, f"runner returned {elapsed:.1f}s after start; limit was 1s"
+        deadline = time.monotonic() + 3
+        while process_is_running(child) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert not process_is_running(child), "a process Codex started is still running"
+    finally:
+        if child is None and pidfile.exists() and pidfile.read_text():
+            child = int(pidfile.read_text())
+        if child is not None and process_is_running(child):
+            os.kill(child, signal.SIGKILL)
 
-        path1 = Path(result1["report_path"])
-        path2 = Path(result2["report_path"])
 
-        assert path1.exists(), f"First report must exist: {path1}"
-        assert path2.exists(), f"Second report must exist: {path2}"
-        assert path1 != path2, "Collision must produce distinct filenames"
-        assert "-2" in path2.name, (
-            f"Second report filename must contain '-2' suffix; got: {path2.name}"
-        )
+def test_timed_out_run_with_auth_words_suggests_codex_login(project):
+    project.config({**OPTED_IN, "timeout_seconds": 1})
+    result = project.run(sleep=3, output=None, stderr="error: not logged in\n")
+    assert_failed_without_trace(project, result)
+    assert re.search(r"timeout|timed out", result["cause"].lower()), result
+    assert "codex login" in result["cause"]
+
+
+def test_auth_words_do_not_fail_a_successful_run(project):
+    project.config(OPTED_IN)
+    result = project.run(output="401 unauthorized: not logged in, login\n",
+                         stdout="401 Unauthorized\n", stderr="not logged in; login\n")
+    assert result["status"] == "success", result
+    assert Path(result["report_path"]).is_file()
 
 
 # ---------------------------------------------------------------------------
-# --check-opt-in mode
+# The report
 # ---------------------------------------------------------------------------
 
-class TestCheckOptInMode:
-
-    def test_check_opt_in_opted_in_no_subprocess(self, tmp_path):
-        """--check-opt-in with enabled config → status success, subprocess.run never called."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-
-        with mock.patch("subprocess.run") as mock_run:
-            exit_code, result = _run_main(tmp_path, extra_argv=["--check-opt-in"])
-
-        assert result["status"] == "success"
-        assert result.get("report_path") is None
-        assert result.get("cause") is None
-        mock_run.assert_not_called()
-        assert exit_code is None
-
-    def test_check_opt_in_opted_out_no_subprocess(self, tmp_path):
-        """--check-opt-in with disabled config → status skipped, subprocess.run never called."""
-        cfg = {**_MINIMAL_CONFIG}
-        cfg["cross_model_review"] = {**cfg["cross_model_review"], "enabled": False}
-        _write_config(tmp_path, cfg)
-
-        with mock.patch("subprocess.run") as mock_run:
-            exit_code, result = _run_main(tmp_path, extra_argv=["--check-opt-in"])
-
-        assert result["status"] == "skipped"
-        mock_run.assert_not_called()
-        assert exit_code is None
-
-    def test_check_opt_in_opted_out_cause_is_null(self, tmp_path):
-        """--check-opt-in not-opted-in → cause must be null per spec."""
-        _write_config(tmp_path, {})  # no cross_model_review block
-
-        exit_code, result = _run_main(tmp_path, extra_argv=["--check-opt-in"])
-
-        assert result["status"] == "skipped"
-        assert result.get("cause") is None, (
-            f"--check-opt-in not-opted-in must return cause=null; got: {result.get('cause')!r}"
-        )
-        assert exit_code is None
+def split_report(path):
+    """Return (header line, everything after the header and the blank lines that follow it)."""
+    text = Path(path).read_text()
+    header, _, rest = text.partition("\n")
+    return header, rest.lstrip("\n")
 
 
-# ---------------------------------------------------------------------------
-# Regression tests
-# ---------------------------------------------------------------------------
-
-class TestRegressions:
-
-    def test_non_dict_config_block_yields_failed_not_crash(self, tmp_path):
-        """cross_model_review: true (non-dict) is malformed config → failed, not a crash or a silent skip."""
-        _write_config(tmp_path, "cross_model_review: true\n")
-
-        # Must not raise; a present-but-malformed block must fail visibly, not skip.
-        exit_code, result = _run_main(tmp_path)
-
-        assert result["status"] == "failed", (
-            f"A present-but-malformed cross_model_review block must fail visibly "
-            f"(not silently skip); got status: {result['status']!r}"
-        )
-        assert result["cause"] and "malformed" in result["cause"].lower()
-        assert exit_code is None
-
-    def test_check_opt_in_malformed_block_yields_failed(self, tmp_path):
-        """--check-opt-in over a malformed block → failed (the opt-in check surfaces config errors)."""
-        _write_config(tmp_path, "cross_model_review: true\n")
-
-        exit_code, result = _run_main(tmp_path, extra_argv=["--check-opt-in"])
-
-        assert result["status"] == "failed", (
-            f"--check-opt-in must report a malformed config block as failed; "
-            f"got: {result['status']!r}"
-        )
-        assert exit_code is None
-
-    def test_unknown_flag_yields_failed_json_exit_0(self, tmp_path):
-        """An unknown CLI flag must produce failed JSON and exit 0, not SystemExit(2)."""
-        exit_code, result = _run_main(tmp_path, extra_argv=["--bogus-flag"])
-
-        assert result["status"] == "failed", (
-            f"an unknown flag must yield failed JSON, not a usage SystemExit; got: {result!r}"
-        )
-        assert exit_code is None
-
-    def test_non_mapping_config_root_yields_failed(self, tmp_path):
-        """A config file whose root is not a mapping (e.g. bare `true`) → failed, not skip."""
-        _write_config(tmp_path, "true\n")
-
-        exit_code, result = _run_main(tmp_path)
-
-        assert result["status"] == "failed", (
-            f"a non-mapping config root is malformed and must fail visibly; got: {result['status']!r}"
-        )
-        assert exit_code is None
-
-    def test_target_label_newline_does_not_inject_into_report_header(self, tmp_path):
-        """A --target-label containing a newline / markdown must not break out of the
-        single-line header or inject a standalone heading into the report body."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-        prompt_path = _write_prompt(tmp_path)
-        report_dir = tmp_path / "reports"
-
-        def _fake_run(cmd, **kwargs):
-            out_path = None
-            for i, arg in enumerate(cmd):
-                if arg == "-o" and i + 1 < len(cmd):
-                    out_path = Path(cmd[i + 1])
-                    break
-            if out_path is not None:
-                out_path.parent.mkdir(parents=True, exist_ok=True)
-                out_path.write_text("# Review\n\nfindings: none\n")
-            result = mock.MagicMock()
-            result.returncode = 0
-            result.stdout = "# Review\n"
-            result.stderr = ""
-            return result
-
-        with mock.patch("shutil.which", return_value="/usr/bin/codex"):
-            with mock.patch("subprocess.run", side_effect=_fake_run):
-                with mock.patch("os.replace", side_effect=lambda src, dst: Path(src).rename(dst)):
-                    with mock.patch("fbk.cross_review._timestamp", return_value="2026-01-01-120009", create=True):
-                        _, result = _run_main(
-                            tmp_path,
-                            extra_argv=[
-                                "--prompt-file", str(prompt_path),
-                                "--report-dir", str(report_dir),
-                                "--target-label", "ok\n## INJECTED HEADING",
-                            ],
-                        )
-
-        assert result["status"] == "success"
-        report_text = Path(result["report_path"]).read_text()
-        lines = report_text.splitlines()
-        assert lines[0].startswith("# ") and "INJECTED" in lines[0], (
-            "the label (including its collapsed injection attempt) must stay on the single header line"
-        )
-        assert "## INJECTED HEADING" not in lines, (
-            "a newline in --target-label must not produce a standalone injected heading"
-        )
-
-    def test_subprocess_decode_error_leaves_no_temp_file(self, tmp_path):
-        """A non-OSError exception from subprocess.run (e.g. UnicodeDecodeError on decode)
-        → status failed, exit 0, and no leftover .tmp file in the report dir."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-        prompt_path = _write_prompt(tmp_path)
-        report_dir = tmp_path / "reports"
-
-        boom = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad byte")
-        with mock.patch("shutil.which", return_value="/usr/bin/codex"):
-            with mock.patch("subprocess.run", side_effect=boom):
-                exit_code, result = _run_main(
-                    tmp_path,
-                    extra_argv=["--prompt-file", str(prompt_path), "--report-dir", str(report_dir)],
-                )
-
-        assert result["status"] == "failed"
-        assert exit_code is None
-        leftover = list(report_dir.glob("*.tmp")) if report_dir.exists() else []
-        assert not leftover, f"a failed subprocess decode must leave no temp file; found {leftover}"
+def test_success_writes_the_report_in_a_new_report_folder(project):
+    project.reports = project.reports / "nested" / "reports"
+    project.config(OPTED_IN)
+    body = "Findings:\n- one  \n\n  indented\ntrailing   \n\n"
+    result = project.run(output=body, stdout="not the report\n")
+    assert result["status"] == "success", result
+    report = Path(result["report_path"])
+    assert report.parent.resolve() == project.reports.resolve()
+    assert project.report_folder_files() == [report]
+    match = re.fullmatch(
+        r"fbk-cross-review-spec-gpt-5\.5-(\d{4}-\d{2}-\d{2})-\d{6}\.md", report.name)
+    assert match, report.name
+    header, rest = split_report(report)
+    assert "the spec" in header
+    assert "gpt-5.5" in header
+    assert match.group(1) in header
+    assert rest == body
 
 
-    def test_no_prompt_file_arg_yields_failed_not_crash(self, tmp_path):
-        """Opted-in run with no --prompt-file → status failed, exit 0, no crash."""
-        _write_config(tmp_path, _MINIMAL_CONFIG)
-        # Do NOT pass --prompt-file at all
-
-        exit_code, result = _run_main(tmp_path)
-
-        assert result["status"] == "failed", (
-            f"Missing --prompt-file must yield failed; got: {result['status']!r}"
-        )
-        assert exit_code is None
+def test_report_name_replaces_unsafe_characters_in_review_type_and_model(project):
+    project.config({**OPTED_IN, "model": "gpt 5:5/x"})
+    result = project.run(review_type="../spec round#2")
+    assert result["status"] == "success", result
+    report = Path(result["report_path"])
+    assert report.parent.resolve() == project.reports.resolve()
+    assert re.fullmatch(
+        r"fbk-cross-review-\.\.-spec-round-2-gpt-5-5-x-\d{4}-\d{2}-\d{2}-\d{6}\.md",
+        report.name), report.name
 
 
-# ---------------------------------------------------------------------------
-# End-to-end through fbk.py dispatcher
-# ---------------------------------------------------------------------------
+def test_report_header_keeps_the_label_on_one_line(project):
+    project.config(OPTED_IN)
+    body = "# Review\n\nNone.\n"
+    label = "ok\n## INJECTED\r\n# AGAIN\x0b\x0c\x1c\x1d\x1etail"
+    result = project.run(label=label, output=body)
+    assert result["status"] == "success", result
+    header, rest = split_report(result["report_path"])
+    assert "ok" in header and "INJECTED" in header and "AGAIN" in header and "tail" in header
+    assert not re.search(r"[\r\x0b\x0c\x1c\x1d\x1e]", header), repr(header)
+    assert rest == body
+
+
+def test_reports_sharing_a_timestamp_are_numbered_and_kept(project):
+    project.config(OPTED_IN)
+    ts = "2026-01-02-030405"
+    reports = []
+    for n in (1, 2, 3):
+        result = project.run(output=f"Review {n}\n",
+                             env_extra={"FBK_CROSS_REVIEW_TIMESTAMP": ts})
+        assert result["status"] == "success", result
+        reports.append(Path(result["report_path"]))
+        if n == 1:
+            first_report = reports[0].read_text()
+    assert [r.name for r in reports] == [
+        f"fbk-cross-review-spec-gpt-5.5-{ts}.md",
+        f"fbk-cross-review-spec-gpt-5.5-{ts}-2.md",
+        f"fbk-cross-review-spec-gpt-5.5-{ts}-3.md",
+    ]
+    assert project.report_folder_files() == sorted(reports)
+    assert reports[0].read_text() == first_report
+    for n, report in enumerate(reports, start=1):
+        header, rest = split_report(report)
+        assert "2026-01-02" in header
+        assert rest == f"Review {n}\n"

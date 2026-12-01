@@ -23,11 +23,9 @@ STATUSES = ("passed", "failed", "error", "skipped")
 PYTHON_TARGETS = ["tests", "../../tests/reporting"]
 # Keep path/group policy here, independent of collection and product code.
 PYTHON_FAMILIES = {
-    "workflow": ("test_workflow",),
+    "testplan": ("test_testplan",),
     "installer": ("test_install", "test_uninstall"),
     "review": ("test_cross_review",),
-    "dispatcher": ("test_dispatcher",),
-    "pipeline": ("test_pipeline",),
 }
 PLUGIN = '''def pytest_collection_modifyitems(items):
     for item in items:

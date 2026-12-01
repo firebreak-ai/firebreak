@@ -14,6 +14,7 @@ the name, a tab, and `passed`, `failed (exit N)`, `timed out` or `did not apply`
 
 import argparse
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -36,18 +37,35 @@ def snapshot_tree(root: Path) -> str:
 
 def run_once(copy: Path, tree: str, patch: Path | None, command: str, timeout: int | None):
     git("read-tree", "-u", "--reset", tree, cwd=copy)
-    git("clean", "-fdq", cwd=copy)
+    git("clean", "-fdxq", cwd=copy)
     if patch is not None:
         applied = git("apply", str(patch), cwd=copy, check=False)
         if applied.returncode != 0:
             return "did not apply", applied.stderr
-    try:
-        result = subprocess.run(command, shell=True, cwd=copy, capture_output=True,
-                                text=True, errors="replace", timeout=timeout, check=False)
-    except subprocess.TimeoutExpired as exc:
-        return "timed out", f"{exc.stdout or ''}{exc.stderr or ''}"
-    outcome = "passed" if result.returncode == 0 else f"failed (exit {result.returncode})"
-    return outcome, f"exit code: {result.returncode}\n{result.stdout}{result.stderr}"
+    returncode, output = run_command(command, copy, timeout)
+    if returncode is None:
+        return "timed out", output
+    outcome = "passed" if returncode == 0 else f"failed (exit {returncode})"
+    return outcome, f"exit code: {returncode}\n{output}"
+
+
+def run_command(command: str, copy: Path, timeout: int | None):
+    """Run the command in its own process group, its output going to files, not pipes,
+    so a process it left running cannot hold the runner up. On timeout, kill the whole
+    group and return None as the exit code."""
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        proc = subprocess.Popen(command, shell=True, cwd=copy, stdout=out, stderr=err,
+                                start_new_session=True)
+        try:
+            returncode = proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+            returncode = None
+        out.seek(0)
+        err.seek(0)
+        output = (out.read() + err.read()).decode(errors="replace")
+    return returncode, output
 
 
 def main() -> int:
