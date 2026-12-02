@@ -1,6 +1,6 @@
 # Architecture overview
 
-Firebreak brings Claude Code skills, their guides and a few Python scripts to a target repository. The target application does not import Firebreak. It is a Claude Code plugin: Claude Code installs the `assets/` folder for the operator or for one project.
+Firebreak brings agent skills, their guides and a few Python scripts to a target repository. The target application does not import Firebreak. It is a plugin that Claude Code, Codex, Copilot CLI and Devin install from the `assets/` folder; other agents load the skills from a clone. Claude Code is the primary agent: the evaluations run on it.
 
 ## The build workflow
 
@@ -26,9 +26,9 @@ The tool does not read test code, judge a test body, or judge the structure of t
 
 ## Installation
 
-`assets/` is the plugin folder, named `firebreak`, with its manifest in `assets/.claude-plugin/plugin.json`. The repository is also the plugin's marketplace, `firebreak-ai`, listed in `.claude-plugin/marketplace.json`, so `claude plugin install firebreak@firebreak-ai` installs it and Claude Code updates and removes it. The marketplace serves `main`, which moves only on a release, and the version in `plugin.json` matches the changelog's.
+`assets/` is the plugin folder, named `firebreak`, with its manifest in `assets/.claude-plugin/plugin.json`. The repository is also the plugin's marketplace, `firebreak-ai`, listed in `.claude-plugin/marketplace.json`, so `claude plugin install firebreak@firebreak-ai` installs it and Claude Code updates and removes it. Codex and Copilot CLI read the same catalog, and Devin reads the same manifest; there are no per-agent manifests. The marketplace serves `main`, which moves only on a release, and the version in `plugin.json` matches the changelog's.
 
-Skills find Firebreak's files through `${CLAUDE_PLUGIN_ROOT}`, which Claude Code replaces with the plugin's installed folder in a skill's text; the guides link to each other by paths relative to themselves. Each skill that uses those files has an `allowed-tools` line granting read access to the plugin folder (`Read(/${CLAUDE_PLUGIN_ROOT}/**)`, absolute through the extra slash) and runs of the one script it uses, so it works without permission prompts. The scripts use only Python's standard library, so they run with `python3` and the plugin needs no setup step. Firebreak ships no settings, rules or hooks, and never touches a project's `.fbk/` folder.
+Skills find Firebreak's files by paths relative to their own folder, such as `../../fbk-scripts/fbk.py`, which every agent supports; the guides link to each other by paths relative to themselves. Skill text uses no Claude Code-only feature such as `${CLAUDE_PLUGIN_ROOT}` or `$ARGUMENTS`. Each skill that uses Firebreak's files also has an `allowed-tools` line granting read access to the plugin folder (`Read(/${CLAUDE_PLUGIN_ROOT}/**)`, absolute through the extra slash) and runs of the one script it uses, so it works without permission prompts in Claude Code; other agents ignore that line. The scripts use only Python's standard library, so they run with `python3` and the plugin needs no setup step. Firebreak ships no settings, rules or hooks, and never touches a project's `.fbk/` folder.
 
 Up to 0.7.2 a script, `installer/install.sh`, copied `assets/` into a `.claude/` folder; each release's tag still carries its own.
 

@@ -17,16 +17,16 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-PLUGIN_PATH = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/([\w./-]*[\w-])")
+RELATIVE_PATH = re.compile(r"(?<![\w.])(\.\./[\w./-]*[\w-])")
 
 
-def missing_plugin_paths(plugin):
-    """(skill, path) for each ${CLAUDE_PLUGIN_ROOT}/path a skill names that is not in the plugin folder."""
+def missing_relative_paths(plugin):
+    """(skill, path) for each ../ path a skill names that does not exist, resolved against the skill's folder."""
     return sorted(
         (skill.parent.name, path)
         for skill in plugin.glob("skills/*/SKILL.md")
-        for path in PLUGIN_PATH.findall(skill.read_text())
-        if not (plugin / path).exists()
+        for path in RELATIVE_PATH.findall(skill.read_text())
+        if not (skill.parent / path).exists()
     )
 
 
@@ -88,43 +88,56 @@ def test_the_three_version_numbers_agree(tmp_path):
 
 # fbk:acceptance
 # test: test_every_plugin_root_path_a_skill_names_exists
-# rule: Every plugin-root path a skill names exists
-# example: fbk-build names ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/fbk.py and ${CLAUDE_PLUGIN_ROOT}/fbk-docs/build/plan.md, and both exist under assets/.
-# example: A skill naming ${CLAUDE_PLUGIN_ROOT}/fbk-docs/missing.md fails, naming the skill and the path.
+# rule: Every relative path a skill names, resolved against the skill's folder, exists
+# example: fbk-build names ../../fbk-scripts/fbk.py and ../../fbk-docs/build/plan.md; resolved against assets/skills/fbk-build/, both exist.
+# example: A skill naming ../../fbk-docs/missing.md fails, naming the skill and the path.
 def test_every_plugin_root_path_a_skill_names_exists(tmp_path):
     build = (PLUGIN / "skills/fbk-build/SKILL.md").read_text()
-    assert "${CLAUDE_PLUGIN_ROOT}/fbk-scripts/fbk.py" in build
-    assert "${CLAUDE_PLUGIN_ROOT}/fbk-docs/build/plan.md" in build
-    assert missing_plugin_paths(PLUGIN) == []
+    assert "../../fbk-scripts/fbk.py" in build
+    assert "../../fbk-docs/build/plan.md" in build
+    assert missing_relative_paths(PLUGIN) == []
 
     broken = tmp_path / "plugin/skills/broken"
     broken.mkdir(parents=True)
-    (broken / "SKILL.md").write_text("Read `${CLAUDE_PLUGIN_ROOT}/fbk-docs/missing.md` first.\n")
-    assert missing_plugin_paths(tmp_path / "plugin") == [("broken", "fbk-docs/missing.md")]
+    (broken / "SKILL.md").write_text("Read `../../fbk-docs/missing.md` first.\n")
+    assert missing_relative_paths(tmp_path / "plugin") == [("broken", "../../fbk-docs/missing.md")]
 
 
 # fbk:acceptance
 # test: test_no_skill_or_doc_uses_the_old_lookups
-# rule: No skill or doc uses the old lookups
+# rule: No skill's text uses Claude Code-only lookups
+# example: No skill's text outside its allowed-tools line contains ${CLAUDE_PLUGIN_ROOT} or $ARGUMENTS.
 # example: No file under assets/skills/ or assets/fbk-docs/ contains firebreak_dir or .claude/fbk-.
-# example: A doc describing Claude Code's own locations, such as ~/.claude/skills/ in the authoring guide, is allowed.
+# example: fbk-build's allowed-tools line, which contains ${CLAUDE_PLUGIN_ROOT}, is allowed.
+def claude_only_lines(skill_file):
+    """Lines of a skill's text, other than its allowed-tools line, that use ${CLAUDE_PLUGIN_ROOT} or $ARGUMENTS."""
+    return [line for line in skill_file.read_text().splitlines()
+            if not line.startswith("allowed-tools:") and ("${CLAUDE_PLUGIN_ROOT}" in line or "$ARGUMENTS" in line)]
+
+
 def test_no_skill_or_doc_uses_the_old_lookups():
+    skill_texts = sorted((PLUGIN / "skills").rglob("*.md"))
+    assert {str(f.relative_to(PLUGIN)): claude_only_lines(f) for f in skill_texts if claude_only_lines(f)} == {}
+    assert any(line.startswith("allowed-tools:") and "${CLAUDE_PLUGIN_ROOT}" in line
+               for line in (PLUGIN / "skills/fbk-build/SKILL.md").read_text().splitlines())
+
     texts = {path: path.read_text() for folder in ("skills", "fbk-docs")
              for path in (PLUGIN / folder).rglob("*.md")}
     assert [str(p) for p, text in texts.items() if "firebreak_dir" in text or ".claude/fbk-" in text] == []
-    assert "~/.claude/skills/" in texts[PLUGIN / "fbk-docs/fbk-context-assets/skills.md"]
 
 
 # fbk:acceptance
 # test: test_the_cross_model_review_opt_in_command_runs_from_the_plugin_folder
-# rule: The cross-model review opt-in command runs from the plugin folder
-# example: The --check-opt-in command taken from the fbk-cross-model-review skill, with ${CLAUDE_PLUGIN_ROOT} filled in as assets/, run with plain python3 in an empty project, gives status skipped.
+# rule: The cross-model review opt-in command runs from a project elsewhere
+# example: The --check-opt-in command taken from the fbk-cross-model-review skill, its path resolved against the skill's folder, run with plain python3 in an empty project outside the plugin, gives status skipped.
 def test_the_cross_model_review_opt_in_command_runs_from_the_plugin_folder(tmp_path):
-    skill = (PLUGIN / "skills/fbk-cross-model-review/SKILL.md").read_text()
+    skill_folder = PLUGIN / "skills/fbk-cross-model-review"
+    skill = (skill_folder / "SKILL.md").read_text()
     command, = [block for block in re.findall(r"```bash\n(.*?)```", skill, re.S) if "--check-opt-in" in block]
     project = tmp_path / "review project"
     project.mkdir()
-    command = command.replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN)).replace("<root>", shlex.quote(str(project)))
+    command = RELATIVE_PATH.sub(lambda m: str((skill_folder / m[1]).resolve()), command)
+    command = command.replace("<root>", shlex.quote(str(project)))
     assert command.strip().startswith("python3 ")
     result = subprocess.run(["bash", "-c", command], cwd=project, capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stderr

@@ -2,6 +2,16 @@
 
 Current decisions. Superseded decisions, including all of the 0.6.0 workflow's, remain in git history; the `v0.7.0` tag holds the last version that carried them. The scope and evaluations behind the build workflow, then called the test-list flow, are in the [0.7.0 plan](0.7.0/plan.md).
 
+## 2026-12-02 — Firebreak runs on other AI coding agents; Claude Code stays primary
+
+**Authority**: The operator, 2026-12-02: 0.7.4 is "making Firebreak no longer exclusive to claude code. Claude code will still be my primary harness"; after comparing Spec Kit ("That would be a regression back to the old installer"), Superpowers, BMAD and GSD, and expecting relative paths to work. In the design interview: three support levels with problem reports as GitHub issues; "one manifest set" with manual install "as an ultimate fallback"; subagent wording unchanged with a README note; one sentence in the authoring guide; "plain relative paths"; the checks; the README text ("looks great"). Plan: `docs/0.7.4/plan.md`.
+
+**Decided**: Skills reach Firebreak's guides and scripts by paths relative to their own folder and use no Claude Code-only feature in their text (`${CLAUDE_PLUGIN_ROOT}`, `$ARGUMENTS`); their `allowed-tools` lines stay for Claude Code. The existing `.claude-plugin` manifest and marketplace serve Codex, Copilot CLI and Devin; other agents load the skills from a clone. Support levels: Claude Code primary, Codex tested, Copilot CLI, Devin and opencode expected to work. Skill text about subagents is unchanged; the README names the skills that need them.
+
+**Alternatives and rationale**: Spec Kit and GSD render files per agent with an installer, which would bring back the copy installer 0.7.3 removed. Superpowers ships one plugin with a manifest per agent; Firebreak takes its relative-path approach but not the extra manifests, which are versions to keep in step with no tested benefit. BMAD's named folder token (`{skill-root}`) reads well but was untested, where plain relative paths passed in Codex 0.172.0 and Claude Code. Stopping a skill on agents without subagents was set aside for a README note.
+
+**Constrains**: A skill that uses Firebreak's files states once that its paths are relative to its own folder, and the plugin checks reject `${CLAUDE_PLUGIN_ROOT}` or `$ARGUMENTS` in skill text. Installing a single skill folder by copy or link breaks its paths. Results on agents other than Claude Code are not evaluated.
+
 ## 2026-12-01 — Firebreak installs as a Claude Code plugin
 
 **Authority**: The operator, 2026-12-01, in the 0.7.3 design interview: scope 0.7.3 to "migration of the installer to use the native Claude Code plugin installation"; "We can remove install.sh. Im the only existing user that I know of."; "assets as the plugin folder named firebreak"; "keep fbk-"; "version in plugin.json with the test, serve from main"; dropping PyYAML for a JSON opt-in file ("Yes, I agree"); "verify the substitution first"; the benchmark kit's two routes, with a local folder copied first; replacing the installer tests with plugin checks ("Agree"); the tests ship in the plugin; "firebreak-ai, and the README text is fine". Plan: `docs/0.7.3/plan.md`.

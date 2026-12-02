@@ -8,6 +8,8 @@ argument-hint: "[document-path or feature-name for a doc review; omit for a code
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/cross_review.py *)
 ---
 
+Paths starting `../../` are relative to this skill's own folder: resolve each against that folder, and run commands from the project root.
+
 A cross-model review gets an outside opinion from a different AI model on a document or a code change. The other model reads cold — no authoring history, no prior discussion — and surfaces what it thinks the author missed. Results come back as candidate findings. You decide what to act on.
 
 ## 1. Check the opt-in first
@@ -15,7 +17,7 @@ A cross-model review gets an outside opinion from a different AI model on a docu
 Before doing anything else, run:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/fbk-scripts/cross_review.py" --check-opt-in --project-root <root>
+python3 "../../fbk-scripts/cross_review.py" --check-opt-in --project-root <root>
 ```
 
 If the returned JSON has `"status": "skipped"`, this project has not opted in to cross-model review. Stop here and tell the user the project has not enabled cross-model review. Present no findings.
@@ -26,11 +28,11 @@ If the returned JSON has `"status": "success"`, the project is opted in — cont
 
 ## 2. Gather the target
 
-**Document review** — if `$ARGUMENTS` names a document (a plan, requirements, a design or any other written artifact), that file path is the target. When it is ambiguous which document is meant, ask.
+**Document review** — if the text the user gave with the skill names a document (a plan, requirements, a design or any other written artifact), that file path is the target. When it is ambiguous which document is meant, ask.
 
 **Scoped follow-up review** — if the operator's request is a follow-up check on a specific fix set or amended section rather than a first review of the artifact, scope the target to that fix set or those sections instead of the whole document. A scoped prompt costs a fraction of a full-document prompt and is the standard way to verify a fix pass.
 
-**Code-change review** — if `$ARGUMENTS` is empty or refers to a code change, produce a unified diff of the staged or committed change. The diff *content* is the target — you will inline it into the prompt in step 4, because the runner sends only the prompt to the external model and the model's read-only sandbox (rooted at the project) cannot read a scratch path like `/tmp`.
+**Code-change review** — if that text is empty or refers to a code change, produce a unified diff of the staged or committed change. The diff *content* is the target — you will inline it into the prompt in step 4, because the runner sends only the prompt to the external model and the model's read-only sandbox (rooted at the project) cannot read a scratch path like `/tmp`.
 
 Before going any further, confirm the target file exists and is readable. If it does not, name exactly what could not be found and stop — do not compose a prompt or call the runner. A missing target must fail deterministically here, not become a vague answer from the external model.
 
@@ -55,7 +57,7 @@ See `references/cross-model-review-guide.md` for the full prompt template and ou
 With the prompt file written, invoke the runner:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/fbk-scripts/cross_review.py" --prompt-file <p> --review-type <slug> --report-dir <dir> --project-root <root> --target-label <text>
+python3 "../../fbk-scripts/cross_review.py" --prompt-file <p> --review-type <slug> --report-dir <dir> --project-root <root> --target-label <text>
 ```
 
 - `<p>` — path to the prompt file from step 4.

@@ -2,6 +2,19 @@
 
 ## [0.7.4]
 
+0.7.4 lets Firebreak run on AI coding agents other than Claude Code. Claude Code stays the primary agent; nothing changes in how it works there.
+
+### Added
+
+- **Install steps for other agents.** Codex (tested), GitHub Copilot CLI and Devin (expected to work, not tested) install the same plugin from this repository. opencode and any other agent can load the skills from a clone. The README lists each agent's commands and which skills need an agent that can start subagents. Problems on any agent go to GitHub issues.
+
+### Changed
+
+- **Skills find Firebreak's guides and scripts by paths relative to their own folder,** such as `../../fbk-scripts/fbk.py`, in place of `${CLAUDE_PLUGIN_ROOT}`, which only Claude Code fills in. Their `allowed-tools` lines stay, for Claude Code.
+- **Skills take the text the user gave with them as their request,** in place of `$ARGUMENTS`.
+- **The context asset authoring guide** says its reference pages describe Claude Code's formats, and that other agents have their own equivalents.
+- **The plugin checks** hold skills to relative paths and keep `${CLAUDE_PLUGIN_ROOT}` and `$ARGUMENTS` out of skill text outside `allowed-tools`.
+
 ## [0.7.3]
 
 0.7.3 makes Firebreak a Claude Code plugin. Claude Code installs, updates and removes it; the copy installer is gone.

@@ -7,4 +7,6 @@ description: >-
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**)
 ---
 
-Read `${CLAUDE_PLUGIN_ROOT}/fbk-docs/fbk-context-assets.md` for context asset authoring guidelines. Follow the principles and routing table in that index to locate asset-type-specific guidance.
+Paths starting `../../` are relative to this skill's own folder: resolve each against that folder, and run commands from the project root.
+
+Read `../../fbk-docs/fbk-context-assets.md` for context asset authoring guidelines. Follow the principles and routing table in that index to locate asset-type-specific guidance.

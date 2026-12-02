@@ -8,15 +8,17 @@ disable-model-invocation: true
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/run-kit.py *)
 ---
 
+Paths starting `../../` are relative to this skill's own folder: resolve each against that folder, and run commands from the project root.
+
 Clean up the tests for one target the operator chooses. The result is a branch with a test-only commit, a committed report at `.fbk/test-cleanup/<target>.md` explaining every change with run evidence, and, for each production change the operator approves, its own commit.
 
-Steps 2 and 3 follow `${CLAUDE_PLUGIN_ROOT}/fbk-docs/scoring-kit/procedure.md`. The trim brief, `test-trim.md`, is in this skill's directory. Fill every `{placeholder}` in a brief before passing it as a subagent's prompt.
+Steps 2 and 3 follow `../../fbk-docs/scoring-kit/procedure.md`. The trim brief, `test-trim.md`, is in this skill's directory. Fill every `{placeholder}` in a brief before passing it as a subagent's prompt.
 
 The steps run in order: each one's output is the next one's input.
 
 ## 1. Choose the target
 
-Agree with the operator on one module, directory or part of the suite. Use `$ARGUMENTS` as the starting point when given. When the operator wants help choosing, survey the whole suite without changing anything and rank modules by signs of excess: several tests checking the same behavior, tests calling internal functions rather than the entry points outside code uses, and tests asserting exact message wording. Agree on the command that runs only the target's tests.
+Agree with the operator on one module, directory or part of the suite. Use the text the user gave with the skill as the starting point when given. When the operator wants help choosing, survey the whole suite without changing anything and rank modules by signs of excess: several tests checking the same behavior, tests calling internal functions rather than the entry points outside code uses, and tests asserting exact message wording. Agree on the command that runs only the target's tests.
 
 Run that command on the unchanged code. When any test fails, show the failures and let the operator decide whether to proceed, since a failing baseline hides what the kit measures. Then create a branch named `test-cleanup/<target>` from the current commit.
 
@@ -30,13 +32,13 @@ Follow "Build the kit and measure the tests" in the procedure. Its result on the
 
 ## 4. Trim, strengthen and merge
 
-Start a subagent with `test-trim.md` as its prompt, giving it the rules, the target's test files and helpers, the change detectors from the baseline's working part, the test command and the path to `${CLAUDE_PLUGIN_ROOT}/fbk-docs/test-integrity.md`. Give it nothing else from the kit: not the kit files, their folder or which wrong versions the old suite caught, since the kit measures its tests. It edits the tests in the working tree.
+Start a subagent with `test-trim.md` as its prompt, giving it the rules, the target's test files and helpers, the change detectors from the baseline's working part, the test command and the path to `../../fbk-docs/test-integrity.md`. Give it nothing else from the kit: not the kit files, their folder or which wrong versions the old suite caught, since the kit measures its tests. It edits the tests in the working tree.
 
 Put each question it returns to the operator, then send the answer back to the same subagent. Hold each possible bug it returns for step 7.
 
 ## 5. Check the result
 
-Run `python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/run-kit.py` again yourself, as in the procedure, with a new log folder; it picks up the cleaned-up tests from the working tree. Production code must be unchanged (`git diff` shows test files only). The cleaned-up suite passes on the unchanged code and with every correct rewrite applied, and fails with every wrong version. A wrong version the baseline suite caught and the new suite misses is a lost check, unless the subagent listed it as a follow-up because only a fragile setup reaches it; any other miss is a gap the strengthen pass left. Before treating a miss as a gap, check that some input through the entry points reaches the changed code with a different result; a version none can tell from correct code is equivalent, and is reported as such rather than sent back. Send any miss back to the trim subagent as the rule the escaped wrong version breaks, or the test that failed a correct rewrite, never the kit file itself. When a second attempt still misses, show the operator the results and let them decide.
+Run `python3 ../../fbk-scripts/run-kit.py` again yourself, as in the procedure, with a new log folder; it picks up the cleaned-up tests from the working tree. Production code must be unchanged (`git diff` shows test files only). The cleaned-up suite passes on the unchanged code and with every correct rewrite applied, and fails with every wrong version. A wrong version the baseline suite caught and the new suite misses is a lost check, unless the subagent listed it as a follow-up because only a fragile setup reaches it; any other miss is a gap the strengthen pass left. Before treating a miss as a gap, check that some input through the entry points reaches the changed code with a different result; a version none can tell from correct code is equivalent, and is reported as such rather than sent back. Send any miss back to the trim subagent as the rule the escaped wrong version breaks, or the test that failed a correct rewrite, never the kit file itself. When a second attempt still misses, show the operator the results and let them decide.
 
 Then read the new tests. Send back any test whose purpose is not clear from its name and body, any that uses a setup the "How tests are written" section of `test-trim.md` rules out, and any that skips itself in some environments while being the only test of its rule, so the subagent rewrites it plainly or lists it as a follow-up.
 
