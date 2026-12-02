@@ -1,6 +1,6 @@
 {
   "name": "firebreak",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "A workflow for building software with Claude Code: agree a plain-language list of behaviours, turn each into an acceptance test, build against the tests, then refactor for maintainability.",
   "author": {
     "name": "firebreak-ai"

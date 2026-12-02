@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.7.4]
+
 ## [0.7.3]
 
 0.7.3 makes Firebreak a Claude Code plugin. Claude Code installs, updates and removes it; the copy installer is gone.
