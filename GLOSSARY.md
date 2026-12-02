@@ -115,6 +115,6 @@ Every term used in firebreak artifacts shapes downstream agent behavior. Mislead
 
 ### plugin and marketplace
 
-**Definition**: Claude Code's own terms. A plugin is a folder of skills and support files that Claude Code installs, updates and removes; Firebreak's plugin is the `assets/` folder, named `firebreak`. A marketplace is a catalog of plugins in a git repository; this repository is the `firebreak-ai` marketplace, so Firebreak installs as `firebreak@firebreak-ai`. `${CLAUDE_PLUGIN_ROOT}` in a skill's text is replaced with the plugin's installed folder.
+**Definition**: Terms from Claude Code that Codex, Copilot CLI and Devin also use. A plugin is a folder of skills and support files that the agent installs, updates and removes; Firebreak's plugin is the `assets/` folder, named `firebreak`. A marketplace is a catalog of plugins in a git repository; this repository is the `firebreak-ai` marketplace, so Firebreak installs as `firebreak@firebreak-ai`. Firebreak's skills reach the plugin's other files by paths relative to their own folder.
 
 **LLM priors activated**: "Plugin" signals an optional add-on to a host program, intended. "Marketplace" suggests buying and selling; here it is only a catalog file, with nothing for sale.

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/firebreak-ai/firebreak/actions/workflows/ci.yml/badge.svg)](https://github.com/firebreak-ai/firebreak/actions/workflows/ci.yml)
 
-Firebreak is my personal workflow for building software with Claude Code. You describe what you want, it interviews you so that you align with the agent on the desired behavior, and you approve a plain-language list of acceptance criteria. These are turned into behavioral acceptance tests - tests that prove the required functionality. The code is then written to pass the tests, and then refactored for maintainability.
+Firebreak is my personal workflow for building software with AI coding agents. I use it with Claude Code, and it also runs on other agents that support skills. You describe what you want, it interviews you so that you align with the agent on the desired behavior, and you approve a plain-language list of acceptance criteria. These are turned into behavioral acceptance tests - tests that prove the required functionality. The code is then written to pass the tests, and then refactored for maintainability.
 
 We all know the core problems of AI-generated code. This is an attempt to mitigate the maintenance challenges. Code written using Firebreak should be correct, but correct is not enough. It should also be simpler, easier to understand, cheaper to change in the future, and have behavioral acceptance tests that define clearly what the code is *supposed* to do, and prove that it does that.
 
@@ -10,9 +10,19 @@ My evaluations focus on Python and Golang, but the framework is specifically lan
 
 ## Install
 
-Requires [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and Python 3.11+.
+Requires Python 3.11+ and an AI coding agent that supports skills.
 
-Firebreak is a Claude Code plugin. On Claude Code 2.1.275 or later, install it in one step from inside a session:
+| Agent | Status |
+|---|---|
+| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | Primary: everything is built and evaluated on it |
+| [Codex](https://github.com/openai/codex) | Tested |
+| GitHub Copilot CLI, Devin, opencode | Expected to work, not tested |
+
+Problems on any agent: please open a [GitHub issue](https://github.com/firebreak-ai/firebreak/issues).
+
+### Claude Code
+
+On Claude Code 2.1.275 or later, install it in one step from inside a session:
 
 ```
 /plugin install firebreak --marketplace firebreak-ai/firebreak
@@ -33,9 +43,41 @@ Update with `claude plugin update firebreak@firebreak-ai`. Remove it with `claud
 
 **Upgrading from 0.7.2 or earlier,** which used `install.sh`: delete the copied files before installing the plugin. They are `skills/fbk-*`, `fbk-docs/`, `fbk-scripts/` and `.firebreak-manifest.json` in `~/.claude`, or in the project's `.claude`. Cross-model review now reads `.claude/automation/config.json` in place of `config.yml`: copy the same settings across as JSON.
 
+### Codex
+
+```bash
+codex plugin marketplace add firebreak-ai/firebreak
+codex plugin add firebreak@firebreak-ai
+```
+
+Start a skill with `$fbk-build`, `$fbk-refactor` and so on.
+
+### GitHub Copilot CLI
+
+```bash
+copilot plugin marketplace add firebreak-ai/firebreak
+copilot plugin install firebreak@firebreak-ai
+```
+
+Start a skill with `/fbk-build` and so on.
+
+### Devin
+
+```bash
+devin plugins install firebreak-ai/firebreak#assets
+```
+
+Start a skill with `/fbk-build` in Devin's CLI or desktop app, or `@skills:fbk-build` in a cloud session.
+
+### Other agents, and manual install
+
+Clone this repository and have your agent load skills from the clone's `assets/skills` folder itself; for opencode, add that path to `skills` in `opencode.json`. Skills find their guides and scripts by paths relative to their own folder, so a copy or link of a single skill folder won't work. Update with `git pull`.
+
+**Subagents.** `fbk-test-cleanup`, `fbk-refactor` and `fbk-build` in subagent mode start subagents, so they need an agent that can: not Devin's cloud sessions.
+
 ## Build a change
 
-Type `/fbk-build` in Claude Code and say what you want. The diagram shows what happens next, and who does it.
+Start `fbk-build` (`/fbk-build` in Claude Code) and say what you want. The diagram shows what happens next, and who does it.
 
 <p align="center"><img src="docs/images/build-flow.svg" alt="You say what you want, answer interview questions and approve a list of behaviors, each shown by examples. After the approval Firebreak builds one test at a time with a refactor after each, refactors the whole change and reports." width="760"></p>
 
@@ -111,7 +153,7 @@ If you make a change without `/fbk-build`, these two give you behavioral accepta
 
 I built a benchmark from two public projects: [SlopCodeBench](https://github.com/SprocketLab/scb-problems), which supplies a program specification and a test suite, and EXACT Coding's evaluation method.
 
-Each approach builds the same program by adding the same three features in turn, and each is handed the same complete written specification for every feature. So none of them has to work out what is wanted. The first row is that specification with nothing else: no skills, no method, one instruction to implement it. The result is then scored two ways. Correctness is the number of failures on a suite of 566 tests that the AI never sees during the build. Maintainability is measured on the code left behind: how large it is, and how much of its complexity sits in complex functions (those above complexity 10, weighted by their size).
+Each approach builds the same program by adding the same three features in turn, and each is handed the same complete written specification for every feature. So none of them has to work out what is wanted. The first row is that specification with nothing else: no skills, no method, one instruction to implement it. The result is then scored two ways. Correctness is the number of failures on a suite of 566 tests that the AI never sees during the build. Maintainability is measured on the code left behind: how large it is, and how much of its complexity sits in complex functions (those above complexity 10, weighted by their size). Every evaluation ran on Claude Code; results on other agents are not measured.
 
 Each row is the average of three builds. Costs are estimates calculated from API token prices, averaged over the builds in this evaluation; they are not what a subscription costs, and other projects will cost more or less.
 

@@ -56,6 +56,6 @@ When invoked without a feature or phase, run the same loop — one question at a
 
 ## Entry
 
-If `$ARGUMENTS` is set, parse it as `<feature> <phase>` (space-separated). If both are present, operate in-ceremony and write the log. If only a topic is provided with no phase, operate out-of-ceremony.
+If the user gave text with the skill, parse it as `<feature> <phase>` (space-separated). If both are present, operate in-ceremony and write the log. If only a topic is provided with no phase, operate out-of-ceremony.
 
-If `$ARGUMENTS` is empty, ask the operator what topic or decision set to grill before beginning.
+If they gave none, ask the operator what topic or decision set to grill before beginning.

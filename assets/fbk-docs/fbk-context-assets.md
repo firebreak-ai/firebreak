@@ -173,6 +173,8 @@ Remove bias-sources by restructuring the asset rather than instructing the agent
 
 ## Routing Table
 
+The reference pages below describe Claude Code's formats and file locations; other agents have their own equivalents, and the principles above apply to them all.
+
 | When you are... | Read |
 |-----------------|------|
 | Writing or modifying a CLAUDE.md file | `fbk-context-assets/claude-md.md` |

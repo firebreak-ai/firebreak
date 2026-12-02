@@ -9,15 +9,17 @@ disable-model-invocation: true
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/run-kit.py *)
 ---
 
+Paths starting `../../` are relative to this skill's own folder: resolve each against that folder, and run commands from the project root.
+
 Refactor one target the operator chooses. The result is a branch with a commit that changes production code only, and a committed report at `.fbk/refactor/<target>.md` listing every change and trial with run evidence.
 
-Steps 2 and 3 follow `${CLAUDE_PLUGIN_ROOT}/fbk-docs/scoring-kit/procedure.md`; the refactor method is `${CLAUDE_PLUGIN_ROOT}/fbk-docs/refactor.md`.
+Steps 2 and 3 follow `../../fbk-docs/scoring-kit/procedure.md`; the refactor method is `../../fbk-docs/refactor.md`.
 
 The steps run in order: each one's output is the next one's input.
 
 ## 1. Choose the target
 
-Agree with the operator on one module or directory, using `$ARGUMENTS` as the starting point when given, and on the command that runs the tests covering it. Run that command on the unchanged code. When any test fails, show the failures and let the operator decide whether to proceed, since a refactor is judged by the tests staying green. Then create a branch named `refactor/<target>` from the current commit.
+Agree with the operator on one module or directory, using the text the user gave with the skill as the starting point when given, and on the command that runs the tests covering it. Run that command on the unchanged code. When any test fails, show the failures and let the operator decide whether to proceed, since a refactor is judged by the tests staying green. Then create a branch named `refactor/<target>` from the current commit.
 
 ## 2. Settle the rules
 

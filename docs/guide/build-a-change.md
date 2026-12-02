@@ -82,7 +82,7 @@ You get a report of what was built, which tests were added, changed or removed, 
 
 ## The retrospective
 
-Each plan keeps a running log of what helped and what got in the way: when you corrected the agent, errors it hit, instructions that were unclear, and each change to the plan. At the end, Firebreak adds facts from the Claude Code session logs, such as how long the work took and how many tokens it used. It's the evidence for deciding what to improve in Firebreak next.
+Each plan keeps a running log of what helped and what got in the way: when you corrected the agent, errors it hit, instructions that were unclear, and each change to the plan. At the end, Firebreak adds facts from the Claude Code session logs, when the build ran in Claude Code, such as how long the work took and how many tokens it used. It's the evidence for deciding what to improve in Firebreak next.
 
 ## Where things live
 
