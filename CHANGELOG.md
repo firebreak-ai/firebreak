@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.5]
+
+0.7.5 adds Rust to the languages Firebreak is evaluated on, and fixes a lint check that could not see the findings of Rust's linter.
+
+### Added
+
+- **Benchmark kit: Rust.** `STACK=rust` builds the benchmark program in Rust, and `build/hidden-tests.sh` scores it. Only the hidden tests score a Rust or Go build; the code measures read Python. An unknown `STACK` is refused.
+
+### Fixed
+
+- **The build workflow's lint check sees findings a linter prints to standard error,** as `cargo clippy` does. It read only standard output, so for such a linter it counted no findings and never refused a step.
+
 ## [0.7.4]
 
 0.7.4 lets Firebreak run on AI coding agents other than Claude Code. Claude Code stays the primary agent; nothing changes in how it works there.

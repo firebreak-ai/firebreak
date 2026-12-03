@@ -4,7 +4,7 @@
 # The runs are local/runs-ce/<arm>-<n>, at most JOBS going at a time (default 3), in the order 1st of each arm, 2nd of each arm, ...; refuses
 # when one of them exists.
 # Env: START (default local/starts/circuit_eval-cp5), PROBLEM (circuit_eval), CPS (first and last checkpoint, "6 8"), WORK
-# (the folder holding the work folders, ~/.cache/wk), MUTANTS (passed to score-build.sh), STACK (go: see chain-scb.sh), OUT (the folder the runs go
+# (the folder holding the work folders, ~/.cache/wk), MUTANTS (passed to score-build.sh), STACK (go or rust: see chain-scb.sh), OUT (the folder the runs go
 # in, default local/runs-ce).
 # Before the lock goes on, every run's requests are rendered into a folder of its own under WORK, which its chain reads
 # and removes before its first session. The answers are locked (change/lock.sh) for the whole batch. On exit, also

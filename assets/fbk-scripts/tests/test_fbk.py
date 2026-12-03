@@ -120,6 +120,7 @@ DOUBLE_FOUR = ('# fbk:planned\n# test: test_double_four\n# rule: double doubles 
 
 # A linter over the production code: one `path:line:` line per TODO. The plan starts with 4 findings, all in notes.txt.
 LINT = "grep -n TODO app.sh notes.txt"
+LINT_ON_STDERR = f"sh -c '{LINT} >&2'"  # as cargo clippy prints its findings
 NOTES = "TODO one\nTODO two\nTODO three\nTODO four\n"
 
 
@@ -750,9 +751,10 @@ def test_next_refuses_a_failing_suite_even_with_no_step_open(project):
     project.refused("next", "2")
 
 
-def test_a_step_that_raises_the_lint_total_is_refused_showing_the_new_findings(project):
+@pytest.mark.parametrize("lint", [LINT, LINT_ON_STDERR], ids=["stdout", "stderr"])
+def test_a_step_that_raises_the_lint_total_is_refused_showing_the_new_findings(project, lint):
     project.tests(NOTES, "notes.txt")
-    project.approved("implementer", "--lint", LINT)
+    project.approved("implementer", "--lint", lint)
     project.ok("next", "1")
     project.tests(reached(BODIES, "test_greet_says_hi"))
     project.app(HELLO + "# TODO\n")

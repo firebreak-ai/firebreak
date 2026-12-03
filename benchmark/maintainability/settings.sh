@@ -5,6 +5,7 @@ K="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; LOCAL="$K/local"; REPO="$(cd 
 if [ -f "$LOCAL/settings.env" ]; then
   while IFS='=' read -r k v; do case $k in ''|\#*) ;; *) [ -n "${!k:-}" ] || export "$k=$v";; esac; done < "$LOCAL/settings.env"
 fi
+case ${STACK:-} in ''|go|rust) ;; *) echo "unknown STACK $STACK: go, rust, or unset for Python" >&2; exit 2;; esac  # the language the program is written in
 need() { local v; for v in "$@"; do [ -n "${!v:-}" ] || { echo "$v is not set: put it in $LOCAL/settings.env (see settings.example.env)" >&2; exit 2; }; done; }
 # The build workflow's skill for a Firebreak commit or assets folder: fbk-testplan up to 0.7.1, fbk-build from 0.7.2.
 # Its prompts are in prompts/<skill>/ and a plan's working folder is .fbk/<skill without fbk->/.

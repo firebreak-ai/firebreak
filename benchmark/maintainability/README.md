@@ -87,7 +87,16 @@ Build:
 | `build/extend-builds.sh <run>...` | Continues copies of finished builds in `local/ext-builds`, each through its own workflow, with the three change requests as checkpoints 9 to 11. |
 | `build/score-ext.sh local/ext-builds/<run>` | Scores a continued build: at each added checkpoint, the hidden cases of every change made so far and the regression suite as those changes amend it. Run one at a time. |
 | `build/refactor-run.sh <codebase-repo> <target> <out-dir>` | One unattended run of the `fbk-refactor` skill on a copy of a finished codebase. `SKILL=fbk-test-cleanup` runs the test-cleanup skill instead. No hidden tests are run. |
-| `FBK_ASSETS=<commit> build/interview-batch.sh` | Measures the plan step's interview: single checkpoints built from a short request, with no operator (`floor`) and with a simulated operator (`interview`, answered by `build/operator-server.py` from the full specification). `CHAIN=1` builds every checkpoint in turn in one workspace. `STACK=go` builds the program in Go; `build/hidden-tests.sh` scores a Go build. `SHARE=<folder> SHARE_N=<n>` lets n batches started together hold one answer lock: the first locks and the last to finish unlocks. |
+| `FBK_ASSETS=<commit> build/interview-batch.sh` | Measures the plan step's interview: single checkpoints built from a short request, with no operator (`floor`) and with a simulated operator (`interview`, answered by `build/operator-server.py` from the full specification). `CHAIN=1` builds every checkpoint in turn in one workspace. `STACK=go` or `STACK=rust` builds the program in that language (see below). `SHARE=<folder> SHARE_N=<n>` lets n batches started together hold one answer lock: the first locks and the last to finish unlocks. |
+
+**Other languages.** `STACK=go` or `STACK=rust` builds the program in Go or Rust instead of Python. The start has to be a
+build in the same language. Make one with a plain chain: render its requests first (`setup/render-prompt.py`, one
+`cpN.md` each in a folder), run `change/lock.sh lock`, then
+`STACK=rust PROMPTS=<folder> build/chain-scb.sh local/runs-rust/plain-start plain circuit_eval 1 5`, and unlock. Turn its
+last tag into a repository of its own with one commit tagged `start`, in `local/starts/`, and pass it as `START` to
+`batch-build.sh` with `NOSCORE=1`, and score each checkpoint with `build/hidden-tests.sh`. Only the hidden tests score
+these builds: the scripts in `measure/` read Python. Rust needs `cargo`, `clippy`, the crates.io
+package site for the `serde` and `serde_json` crates, and Firebreak 0.7.5 or later, whose lint check sees Clippy's findings; Go needs `go` and `golangci-lint`.
 
 Change:
 

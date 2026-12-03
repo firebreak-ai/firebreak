@@ -6,7 +6,7 @@ Firebreak is my personal workflow for building software with AI coding agents. I
 
 We all know the core problems of AI-generated code. This is an attempt to mitigate the maintenance challenges. Code written using Firebreak should be correct, but correct is not enough. It should also be simpler, easier to understand, cheaper to change in the future, and have behavioral acceptance tests that define clearly what the code is *supposed* to do, and prove that it does that.
 
-My evaluations focus on Python and Golang, but the framework is specifically language-agnostic.
+My evaluations focus on Python, Golang and Rust, but the framework is specifically language-agnostic.
 
 ## Install
 

@@ -9,8 +9,10 @@ clone_start() {  # a new workspace in $W from the common start, the arm's workfl
   git clone -q "$START" "$W" || return 1; cd "$W" || return 1; git remote remove origin
   rm -rf .git/logs; echo 'tdd-events*' >> .git/info/exclude  # the clone's log names the kit; the skeleton's test recorder writes tdd-events.jsonl
   git config user.email e2e@example.invalid; git config user.name e2e
-  [ "${STACK:-}" = go ] || "$LAB/stacks/python-pytest/install.sh" > "$L/venv.log" 2>&1
-  [ "${STACK:-}" = go ] || grep -qv '^[[:space:]]*\(#\|$\)' requirements.txt 2>/dev/null && uv pip install --python .venv/bin/python -r requirements.txt >> "$L/venv.log" 2>&1
+  if [ -z "${STACK:-}" ]; then  # a Python codebase
+    "$LAB/stacks/python-pytest/install.sh" > "$L/venv.log" 2>&1
+    grep -qv '^[[:space:]]*\(#\|$\)' requirements.txt 2>/dev/null && uv pip install --python .venv/bin/python -r requirements.txt >> "$L/venv.log" 2>&1
+  fi
   install_arm
   git add -A; git commit -qm "Start: $ARM workflow" --allow-empty; git tag cp$((FIRST-1))
   echo "$ARM $(wf_label) claude-opus-5-5 $PROB start $(basename "$START") $(git rev-parse --short start)" > "$L/arm.txt"

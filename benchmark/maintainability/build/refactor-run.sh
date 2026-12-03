@@ -10,14 +10,15 @@ B=$(realpath "$1"); TARGET=$2; OUT=$(realpath -m "$3"); [ -e "$OUT" ] && { echo 
 WORK=${WORK:-$HOME/.cache/wk}; mkdir -p "$OUT" "$WORK" && chmod 300 "$WORK" || exit 2
 . "$K/build/build-lib.sh"; W="$WORK/$(name)"; L="$WORK/$(name)"; mkdir "$L" || exit 2
 finish() { [ -n "$SP" ] && { kill "$SP" 2>/dev/null; wait "$SP" 2>/dev/null; }; cd "$OUT" || exit 2
+  [ "${STACK:-}" = rust ] && rm -rf "$W/target"  # its test programs name the folder they were built in
   [ -d "$W" ] && mv "$W" "$OUT/project"; mv "$L"/* "$OUT"/ 2>/dev/null; rmdir "$L"; }
 trap finish EXIT; trap 'exit 143' INT TERM
 SET=$("$K/change/clean-settings.sh" "$W") || exit 2
 git clone -q "$B" "$W" || exit 2; cd "$W" || exit 2; git remote remove origin; git tag -f before-run >/dev/null
-printf '.venv/\n__pycache__/\n.pytest_cache/\n.claude/\n' >> .git/info/exclude
+printf '.venv/\n/target/\n__pycache__/\n.pytest_cache/\n.claude/\n' >> .git/info/exclude
 git config user.email e2e@example.invalid; git config user.name e2e
-TESTCMD=".venv/bin/python -m pytest -q"; [ "${STACK:-}" = go ] && TESTCMD="go test ./..."  # STACK=go: a Go codebase, no Python environment
-[ "${STACK:-}" = go ] || (uv venv -q .venv && { [ -f requirements-dev.txt ] && uv pip install -q --python .venv/bin/python -r requirements-dev.txt
+TESTCMD=".venv/bin/python -m pytest -q"; case ${STACK:-} in go) TESTCMD="go test ./...";; rust) TESTCMD="cargo test";; esac  # STACK: a Go or Rust codebase, no Python environment
+[ -n "${STACK:-}" ] || (uv venv -q .venv && { [ -f requirements-dev.txt ] && uv pip install -q --python .venv/bin/python -r requirements-dev.txt
    grep -qv '^[[:space:]]*\(#.*\)\?$' requirements.txt 2>/dev/null && uv pip install -q --python .venv/bin/python -r requirements.txt
    .venv/bin/python -c 'import pytest' 2>/dev/null || uv pip install -q --python .venv/bin/python pytest; }) > "$L/venv.log" 2>&1
 A=$(realpath "${FBK_SOURCE:-$REPO/assets}"); install_fbk "$A" "$A" "$W" > "$L/install.log" 2>&1 || { echo "install failed" >&2; exit 2; }

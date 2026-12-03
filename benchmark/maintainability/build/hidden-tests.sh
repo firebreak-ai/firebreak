@@ -7,14 +7,18 @@ WS=$(realpath "$1"); CP=$2; PROB=${3:-etl_pipeline}; OUT_ARG=${4:-}
 . "$(dirname "$0")/../settings.sh"; need SCB_PROBLEMS; P=$SCB_PROBLEMS/$PROB
 OUT=$(realpath -m "${OUT_ARG:-$(dirname "$WS")/hidden-$(basename "$WS")-cp$CP.json}")
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-cp -r "$WS"/. "$T"/; rm -rf "$T/tests" "$T/.venv" "$T/conftest.py"; mkdir "$T/tests"
+EF=$(sed -n 's/^entry_file:[[:space:]]*//p' "$P/config.yaml")
+cp -r "$WS"/. "$T"/
+[ -f "$T/Cargo.toml" ] && { (cd "$T" && rm -rf target && cargo build --release >/dev/null 2>&1) || true; }  # a Rust build, made before its own tests/ go: Cargo.toml may name files there
+rm -rf "$T/tests" "$T/.venv" "$T/conftest.py"; mkdir "$T/tests"
 cp "$P/tests/conftest.py" "$T/tests/"
 for f in "$P"/tests/*; do b=$(basename "$f"); case $b in test_checkpoint_*) n=${b#test_checkpoint_}; n=${n%.py}; [ "$n" -le "$CP" ] && cp "$f" "$T/tests/";; conftest.py) ;; *) cp -r "$f" "$T/tests/";; esac; done
 printf '[pytest]\ntestpaths = tests\nmarkers =\n    error: e\n    functionality: f\n    regression: r\n' > "$T/pytest.ini"
 cd "$T"
 if [ -f requirements.txt ]; then uv venv -q .venv >/dev/null 2>&1; uv pip install -q --python .venv/bin/python -r requirements.txt >/dev/null 2>&1 || true; fi
-EF=$(sed -n 's/^entry_file:[[:space:]]*//p' "$P/config.yaml"); ENTRY="$T/.venv/bin/python $EF.py"
+ENTRY="$T/.venv/bin/python $EF.py"
 [ -f go.mod ] && { go build -o "$EF" . >/dev/null 2>&1 || true; ENTRY="$T/$EF"; }  # a Go build: the hidden tests call its binary
+[ -f Cargo.toml ] && ENTRY="$T/target/release/$EF"
 DEPS=$(sed -n '/^test_dependencies:/,/^[^ -]/s/^[[:space:]]*-[[:space:]]*\(.*\)/--with \1/p' "$P/config.yaml")
 [ -x .venv/bin/python ] || uv venv -q .venv
 uvx -q $DEPS --with pytest-json-report --with pytest-timeout --with jsonschema --with deepdiff pytest -q -p no:cacheprovider --timeout=60 \

@@ -11,8 +11,9 @@
 #   Firebreak builds are driven turn by turn by an agent acting as the operator: fbk-drive.sh.
 #   START=<folder made by prepare-start.sh>: a new workspace is cloned from that common start instead of the empty skeleton
 #   and tagged cp<first-1>; prompt.md then also says the project has a passing test suite (render-prompt.py's `tests`).
-#   STACK=go: the program is written in Go. An empty start is a bare Go module in place of the Python skeleton, and no
-#   Python environment is made; the requests are rendered with STACK=go (render-prompt.py).
+#   STACK=go or STACK=rust: the program is written in that language. An empty start is a bare Go module, or a Cargo package with the JSON crates, in
+#   place of the Python skeleton, and no Python environment is made; the requests are rendered with the same STACK
+#   (render-prompt.py), and a Firebreak build without ASK_FILE uses prompts/<build skill>/build-<stack>.txt where there is one.
 # Every arm gets the same start (the EXACT lab's Python stack skeleton and a ready .venv) and the same request per checkpoint
 # (SlopCodeBench's just-solve prompt, in prompt.md). Each checkpoint runs in fresh sessions, as SlopCodeBench does;
 # the workspace carries over. After each checkpoint: commit + tag cpN. No scoring here: score-build.sh runs the hidden
@@ -50,7 +51,8 @@ case $ARM in fbktl*)
   BODIES=' The operator chose separate subagents.'; [ "$ARM" = fbktl-own ] && BODIES=' Start the plan with `--bodies implementer`.'; [ "$ARM" = fbktl-one ] && BODIES=' Start the plan with `--session one`.'; [ "$ARM" = fbktl-one-tidy ] && BODIES=' Start the plan with `--session one --tidy agent`.'
   # ASK_FILE: another wording of the session's prompt, or a folder holding one per checkpoint as cpN.txt (interview-batch.sh)
   SKILL=$(build_skill "$A")  # the build skill and its prompts were renamed in 0.7.2
-  ask_for() { local f=${ASK_FILE:-$K/prompts/$SKILL/build.txt}; [ -d "$f" ] && f="$f/cp$1.txt"; sed "s/BODIES/$BODIES/" "$f"; }
+  BUILD_ASK="$K/prompts/$SKILL/build${STACK:+-$STACK}.txt"; [ -f "$BUILD_ASK" ] || BUILD_ASK="$K/prompts/$SKILL/build.txt"
+  ask_for() { local f=${ASK_FILE:-$BUILD_ASK}; [ -d "$f" ] && f="$f/cp$1.txt"; sed "s/BODIES/$BODIES/" "$f"; }
   wf_label() { echo "firebreak-${SKILL#fbk-} $(basename "$A")"; }
   install_arm() { install_fbk "$A" "$FBK_ASSETS" "$PWD" > "$L/install.log" 2>&1; };; esac
 if [ -n "${START:-}" ] && [ ! -e "$D" ]; then NEW=start
@@ -69,6 +71,7 @@ SET=$("$K/change/clean-settings.sh" "$W" "$LAB/docker/claude-config/settings.jso
 finish() {  # stop a session still running, bring the workspace and the run's files home, lock the run with the other answers
   [ -n "$SP" ] && { kill "$SP" 2>/dev/null; wait "$SP" 2>/dev/null; }
   cd "$R" || exit 2
+  [ "${STACK:-}" = rust ] && rm -rf "$W/target"  # its test programs name the folder they were built in
   if [ -d "$W" ]; then mv "$W" "$D" || echo "the project stays in $W: it could not be moved to $D" | tee -a "$R/chain.log" >&2; fi
   mv "$L"/* "$R"/ 2>/dev/null; rmdir "$L" || echo "the run's files stay in $L: they could not be moved to $R" | tee -a "$R/chain.log" >&2
   log "${DONE:-chain stopped early}"; "$K/change/lock.sh" add "$R"
@@ -78,6 +81,10 @@ if [ "$NEW" = start ]; then clone_start || exit 1; SF=$FIRST
 elif [ "$NEW" = empty ]; then
   mkdir -p "$W"; cd "$W" || exit 1
   if [ "${STACK:-}" = go ]; then go mod init circopt > "$L/venv.log" 2>&1; printf '/circopt\nprompt.md\n' > .gitignore
+  elif [ "${STACK:-}" = rust ]; then 
+    # Rust's standard library has no JSON, so the package starts with the JSON crates, at the versions of the EXACT lab's Rust stack
+    { cargo init --vcs none --name circopt . && cargo add serde@=1.0.229 --features derive && cargo add serde_json@=1.0.151 && cargo fetch; } > "$L/venv.log" 2>&1 || exit 1
+    printf '/target/\nprompt.md\n' > .gitignore
   else
   cp -r "$LAB/stacks/python-pytest/." .; rm -f install.sh
   "$LAB/stacks/python-pytest/install.sh" > "$L/venv.log" 2>&1

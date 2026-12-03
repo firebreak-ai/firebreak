@@ -277,10 +277,10 @@ def require_green(root, state, when):
 
 
 def lint_findings(root, state):
-    """The lint command's finding lines by file; a finding line starts `path:line`."""
+    """The lint command's finding lines by file, from either output stream; a finding line starts `path:line`."""
     done = subprocess.run(state["lint"], cwd=root, capture_output=True, text=True, check=False)
     found = {}
-    for line in done.stdout.splitlines():
+    for line in done.stdout.splitlines() + done.stderr.splitlines():
         match = FINDING.match(line)
         if match:
             found.setdefault(match.group(1), []).append(line)

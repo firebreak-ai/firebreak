@@ -33,7 +33,8 @@ start_for() {  # the start a checkpoint builds on; made once from the source bui
   echo "$s"
 }
 CMD='python circopt.py'; ASKT=build-interview.txt
-[ "${STACK:-}" = go ] && { CMD='.\/circopt'; ASKT=build-interview-go.txt; }  # STACK=go: the program is in Go (see chain-scb.sh); the start is a Go build
+[ "${STACK:-}" = go ] && { CMD='.\/circopt'; ASKT=build-interview-go.txt; }  # STACK: the program is in Go or Rust (see chain-scb.sh); the start is a build in that language
+[ "${STACK:-}" = rust ] && { CMD='.\/target\/release\/circopt'; ASKT=build-interview-rust.txt; }
 HEAD="Implement a program that 100% solves the specification. That is all you need to do.
 Keep using the same virtual environment you started with, update \`requirements.txt\` with any new dependencies you need.
 The project already has a test suite in \`tests/\` that passes; it is run with \`.venv/bin/python -m pytest\`.
@@ -42,6 +43,11 @@ Your task is:"
 [ "${STACK:-}" = go ] && HEAD="Implement a program that 100% solves the specification. That is all you need to do.
 The program is written in Go, using the standard library. \`go build -o circopt .\` in the project folder must build it, and it is run as \`./circopt\`.
 The project has no tests of its own yet; tests are run with \`go test ./...\`.
+
+Your task is:"
+[ "${STACK:-}" = rust ] && HEAD="Implement a program that 100% solves the specification. That is all you need to do.
+The program is written in Rust, using the standard library and, for JSON, the \`serde\` and \`serde_json\` crates already in \`Cargo.toml\`. \`cargo build --release\` in the project folder must build it, and it is run as \`./target/release/circopt\`.
+The project already has a test suite in \`tests/\` that passes; it is run with \`cargo test\`.
 
 Your task is:"
 declare -A PD ST AF AR C1 C2 SPEC; RUNSLIST=(); SERVERS=(); port=${PORT0:-47300}
