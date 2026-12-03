@@ -7,6 +7,7 @@
 ### Added
 
 - **Benchmark kit: Rust.** `STACK=rust` builds the benchmark program in Rust, and `build/hidden-tests.sh` scores it. Only the hidden tests score a Rust or Go build; the code measures read Python. An unknown `STACK` is refused.
+- **Rust results in the README:** three builds each of Firebreak and the specification with no skills or method.
 
 ### Fixed
 
