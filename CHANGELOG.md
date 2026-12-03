@@ -6,7 +6,8 @@
 
 ### Added
 
-- **Benchmark kit: Rust.** `STACK=rust` builds the benchmark program in Rust, and `build/hidden-tests.sh` scores it. Only the hidden tests score a Rust or Go build; the code measures read Python. An unknown `STACK` is refused.
+- **Benchmark kit: Rust.** `STACK=rust` builds the benchmark program in Rust, and `build/hidden-tests.sh` scores it. An unknown `STACK` is refused.
+- **Benchmark kit: one measure of size, complexity and duplication for Python, Go and Rust.** `measure/across.py` applies the same rules to each language. On the Python builds it finds the same duplicated lines as SlopCodeBench's checker, and complexity shares within a point of it.
 - **Rust results in the README:** three builds each of Firebreak and the specification with no skills or method.
 
 ### Fixed

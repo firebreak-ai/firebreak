@@ -25,6 +25,7 @@ What comes from it:
   This is copied material.
 - The code-quality numbers erosion, verbosity, duplicated lines and source-line count: `build/quality.py` and
   `measure/state.py` run `scb-check` from PyPI.
+- The erosion formula and the rule for duplicated blocks in `measure/across.py`, rewritten there to cover Go and Rust.
 
 ## EXACT Coding / Agentic Coding Lab
 
@@ -52,7 +53,8 @@ are mutmut's. It is installed when the script runs and is not stored here.
 ## Other tools the kit runs
 
 Installed on demand, not stored here: radon 6.0.1 (cyclomatic complexity; MIT, Michele Lacchia),
-cognitive_complexity 1.3.0 (cognitive complexity; MIT, Ilya Lebedev), ruff 0.16.8 (lint findings; MIT, Astral),
+cognitive_complexity 1.3.0 (cognitive complexity; MIT, Ilya Lebedev), tree-sitter and its Python, Go and Rust
+grammars (parsing; MIT), ruff 0.16.8 (lint findings; MIT, Astral),
 coverage.py, pytest and its plugins.
 
 ## MIT permission notice for the copied material

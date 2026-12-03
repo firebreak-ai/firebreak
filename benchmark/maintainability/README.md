@@ -94,8 +94,8 @@ build in the same language. Make one with a plain chain: render its requests fir
 `cpN.md` each in a folder), run `change/lock.sh lock`, then
 `STACK=rust PROMPTS=<folder> build/chain-scb.sh local/runs-rust/plain-start plain circuit_eval 1 5`, and unlock. Turn its
 last tag into a repository of its own with one commit tagged `start`, in `local/starts/`, and pass it as `START` to
-`batch-build.sh` with `NOSCORE=1`, and score each checkpoint with `build/hidden-tests.sh`. Only the hidden tests score
-these builds: the scripts in `measure/` read Python. Rust needs `cargo`, `clippy`, the crates.io
+`batch-build.sh` with `NOSCORE=1`, score each checkpoint with `build/hidden-tests.sh`, and measure the code with
+`measure/across.py`. The other scripts in `measure/` that read code read only Python. Rust needs `cargo`, `clippy`, the crates.io
 package site for the `serde` and `serde_json` crates, and Firebreak 0.7.5 or later, whose lint check sees Clippy's findings; Go needs `go` and `golangci-lint`.
 
 Change:
@@ -113,7 +113,9 @@ Read the results:
 | Command | What it does |
 |---|---|
 | `measure/table.py [--ref <base>] <out-dir>...` | Maintainer runs side by side, with medians per change and base. |
-| `measure/state.py [--ref <name>] [--mutants N] <repo>...` | The code-state table for any git repositories. |
+| `measure/state.py [--ref <name>] [--mutants N] <repo>...` | The code-state table for any git repositories. Python only. |
+| `measure/across.py [--tag <tag>] [--json <path>] <repo>...` | Size, complexity and duplication by the same rules for Python, Go and Rust, with the mean of each approach's builds. |
+| `measure/test_across.py` | The tests of `across.py`. |
 | `measure/reference-footprint.py <change-dir> <base-repo>` | The size of a change's reference solution, for comparison. |
 | `measure/testq.py build <repo> ...` | The measurement behind `score-tests.sh`, for any repository: which planted bugs each test catches. `testq.py swap` runs one repository's tests against another's code. |
 
@@ -273,6 +275,12 @@ Everything is computed from git history and session records. Nothing is judged b
   test size.
 - Test strength at the first and last checkpoint: statement coverage, and the share of a sample of small code
   changes (mutants) that the build's own tests catch.
+
+**Per build, in any of the three languages** (`across.py`; its docstring states every rule):
+
+- Lines of code, functions, cyclomatic complexity, and the share of complexity in functions above 10.
+- Duplicated lines: blocks that occur at least twice with the same structure, whatever their names and literals.
+- Compare builds in one language only. Languages need different amounts of branching for the same logic.
 
 **Per maintainer run** (`score.sh`, written to `measure.json`; `table.py` lines runs up):
 

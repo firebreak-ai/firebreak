@@ -166,12 +166,12 @@ Each row is the average of three builds. Costs are estimates calculated from API
 
 **Rust.** The same three features, added to a Rust version of the program. Each row is the average of three builds.
 
-| Approach | Unseen tests failed, of 566 | Lines of code | Time | Cost |
-| --- | --- | --- | --- | --- |
-| Specification only, no skills or method | 1 | 4,527 | 24 min | $6.08 |
-| Firebreak 0.7.5, one session | 1 | 4,124 | 54 min | $14.90 |
+| Approach | Unseen tests failed, of 566 | Lines of code | Share of complexity in complex functions | Time | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Specification only, no skills or method | 1 | 4,538 | 60% | 24 min | $6.08 |
+| Firebreak 0.7.5, one session | 1 | 4,135 | 39% | 54 min | $14.90 |
 
-The one failure was already in the starting program, so neither approach broke anything or missed a requirement the tests check. The share of complexity in complex functions is not shown because the tool that measures it reads only Python.
+The one failure was already in the starting program, so neither approach broke anything or missed a requirement the tests check. Compare the two rows with each other, not with the Python table: languages need different amounts of branching for the same logic.
 
 The other way to build, with separate subagents writing, reviewing and building against locked tests, was only measured on an earlier version of these skills. There it failed slightly fewer unseen tests and left about the same code, at roughly twice the time and cost. That margin is why one session is the suggested default. This might change based on the scope of the change or the size of the codebase.
 
