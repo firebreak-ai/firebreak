@@ -95,7 +95,8 @@ build in the same language. Make one with a plain chain: render its requests fir
 `STACK=rust PROMPTS=<folder> build/chain-scb.sh local/runs-rust/plain-start plain circuit_eval 1 5`, and unlock. Turn its
 last tag into a repository of its own with one commit tagged `start`, in `local/starts/`, and pass it as `START` to
 `batch-build.sh` with `NOSCORE=1`, score each checkpoint with `build/hidden-tests.sh`, and measure the code with
-`measure/across.py`. The other scripts in `measure/` that read code read only Python. Rust needs `cargo`, `clippy`, the crates.io
+`measure/across.py`. Maintainer runs (`change/`, `measure/measure.py`) work on Python and Rust codebases; the other
+scripts in `measure/` that read code read only Python. Rust needs `cargo`, `clippy`, the crates.io
 package site for the `serde` and `serde_json` crates, and Firebreak 0.7.5 or later, whose lint check sees Clippy's findings; Go needs `go` and `golangci-lint`.
 
 Change:
@@ -103,6 +104,7 @@ Change:
 | Command | What it does |
 |---|---|
 | `change/run.sh <change> <base-repo> <out-dir> [model]` | One maintainer session on one codebase. |
+| `change/make-base.sh <run-dir> <tag> <name>` | A finished build's code as a one-commit codebase in `local/anchors/<problem>/`, without the workflow's own files, for maintainers to change. |
 | `change/score.sh <change> <out-dir>` | Hidden tests for that change, then its scorecard. Run one at a time. |
 | `change/batch-anchors.sh <model> <tag> <repeats>` | Every change on every calibration version, under one lock. |
 | `change/noise.sh <change> <base> <from> <to>` | Repeats of one change on one base, then scores them. |
@@ -115,7 +117,7 @@ Read the results:
 | `measure/table.py [--ref <base>] <out-dir>...` | Maintainer runs side by side, with medians per change and base. |
 | `measure/state.py [--ref <name>] [--mutants N] <repo>...` | The code-state table for any git repositories. Python only. |
 | `measure/across.py [--tag <tag>] [--json <path>] <repo>...` | Size, complexity and duplication by the same rules for Python, Go and Rust, with the mean of each approach's builds. |
-| `measure/test_across.py` | The tests of `across.py`. |
+| `measure/test_across.py`, `measure/test_measure.py` | The tests of `across.py` and of `measure.py`. |
 | `measure/reference-footprint.py <change-dir> <base-repo>` | The size of a change's reference solution, for comparison. |
 | `measure/testq.py build <repo> ...` | The measurement behind `score-tests.sh`, for any repository: which planted bugs each test catches. `testq.py swap` runs one repository's tests against another's code. |
 
@@ -285,7 +287,8 @@ Everything is computed from git history and session records. Nothing is judged b
 **Per maintainer run** (`score.sh`, written to `measure.json`; `table.py` lines runs up):
 
 - Outcome: the change's hidden cases and the regression cases passed, and the project's own suite.
-- Attention: how many looks (reads and searches) and how many files before the first code edit; tool calls; time.
+- Attention: how many looks (reads and searches), how many files and how much text before the first code edit; tool
+  calls; time.
 - Where the change landed: files, lines, places and functions touched.
 - Difficulty: the length and complexity of the functions that had to be modified, measured before the change.
 - Rework: lines the session wrote, and how many of those it later rewrote or removed.
@@ -300,8 +303,10 @@ Cautions:
   shell command). The counts then miss work. Medians include marked runs, so check the `unrel` column.
 - The older edit counts (`edits_per_file`, repeated edits) grow with the number of files a change touches, not with
   wasted work. Prefer lines written and rewritten.
-- The speed change has timed cases: score one run at a time on a quiet machine. An unchanged program runs most of
-  them into their limits, which takes several minutes.
+- The speed change has timed cases: score one run at a time on a quiet machine. An unchanged Python program runs most
+  of them into their limits, which takes several minutes. The six Rust builds pass all of them unchanged, so the
+  change asks nothing of a Rust program; leave it out there.
+- In a Rust codebase, tests written inside a source file count as tests, not code, and cognitive complexity is blank.
 - Mutants are a sample (150 by default, fixed seed), so the catch share has sampling error. A timed-out mutant
   counts as caught. Coverage needs coverage.py 7.10 or newer in the project's environment and is blank otherwise.
 - A nested function's cognitive complexity also counts inside its parent's.

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run -q --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["radon==6.0.1", "cognitive_complexity==1.3.0"]
+# dependencies = ["radon==6.0.1", "cognitive_complexity==1.3.0", "tree-sitter==0.25.2", "tree-sitter-python==0.25.0", "tree-sitter-go==0.25.0", "tree-sitter-rust==0.24.0"]
 # ///
 """Scorecard for one finished maintainer run: measure.py <change-dir> <out-dir>  -> <out-dir>/measure.json + one line
 (score.sh calls it; <change-dir> is the change's folder under local/.)
@@ -9,12 +9,19 @@
 Everything is computed; nothing is judged. A "code file" is a .py file that is not a test file; a test file is under
 tests/ or named test_*.py or conftest.py. The diff is start commit..HEAD of <out-dir>/project (run.sh commits the result).
 
+A Rust project (one with a Cargo.toml) is measured the same way with these differences. Code files are .rs files. Lines of
+items marked #[cfg(test)] count as tests, in a file of their own named tests/inline/<file>, for everything under landed
+and difficulty; the first code edit and the rework numbers go by whole files. Functions are named fn items, Type.method
+in an impl. Cyclomatic complexity is across.py's; cognitive complexity is null. Test functions are those marked #[test],
+the suite is cargo test, and old_tests_failing runs the start commit's files under tests/, not its inline tests.
+
 outcome     new / regression hidden cases passed and total (hidden-new.json, hidden-regression.json, from score.sh);
             the project's own suite after the change; session exit code; timed_out = exit code 124 (run.sh's timeout).
 attention   looks_before_first_code_edit: Read, Grep, Glob and Bash calls made before the first call that changed a
             code file (Bash calls that themselves changed a file are not looks). files_read_before_first_code_edit:
             distinct project files named in those Read/Grep calls, or in a Bash command segment that starts with
-            cat, head, tail, sed -n, grep, rg, wc, nl, less or awk. tool_calls, turns, seconds; cost_usd and
+            cat, head, tail, sed -n, grep, rg, wc, nl, less or awk. chars_read_before_first_code_edit: the length of
+            what those looks returned, which one call reading many files does not hide. tool_calls, turns, seconds; cost_usd and
             output_tokens are secondary.
 landed      per group (code, tests): files, new_files, deleted_files, lines added/removed.
             places = diff hunks with git's default 3 lines of context (changes fewer than 7 lines apart are one place);
@@ -88,6 +95,7 @@ READ_VERB = re.compile(r"(cat|head|tail|sed -n|grep|rg|wc|nl|less|awk)\b")
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
 FAILED = re.compile(r"\b[1-9]\d* (failed|errors?)\b[^\n]* in [\d.]+s")  # pytest's summary line
 DEF = (ast.FunctionDef, ast.AsyncFunctionDef)
+SOURCE = (".py", ".rs")
 KIT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT))
 from settings import setting
@@ -98,6 +106,7 @@ ROOTS = {"home", "usr", "etc", "var", "opt", "proc", "sys", "run", "bin", "sbin"
 PATH = re.compile(r"(?<![\w./:@+$~{}-])((?:~|\$HOME|\$\{HOME\}|[\w.@+-]+)?(?:/[\w.@+-]*)+|\.\.)(?![\w.])")
 SLASH = re.compile(r"\b(?:find|ls|cd|tree|du)\s+(?:-\S+\s+)*/(?=[\s;|&)]|$)")  # the root folder itself as a command's target
 SET = re.compile(r"\b([A-Za-z_]\w*)=[\"']?(/[\w./@+-]*)")
+FOLDER = re.compile(r"\b(?:cd|ls|find|tree|du|cat|cp|mv|rm|rg|grep|git|head|tail)\b[^\n;|&(]*\s[\"']?$")
 CD = re.compile(r"\bcd\s+[\"']?([^\s\"';&|)]+)")
 SEARCH = re.compile(r"\b(?:find|tree|du|rg)\b|\bgrep\s+(?:\S+\s+)*?-\w*[rR]|\bls\s+(?:\S+\s+)*?-\w*R")
 
@@ -106,7 +115,8 @@ def is_test(f):
     name = pathlib.PurePosixPath(f).name
     if f.startswith((".claude/", ".fbk/")):
         return False
-    return f.startswith("tests/") or "/tests/" in f or (name.startswith("test_") and name.endswith(".py")) or name == "conftest.py"
+    return (f.startswith("tests/") or "/tests/" in f or (name.startswith("test_") and name.endswith(".py")) or name == "conftest.py"
+            or name == "tests.rs" or name.endswith(("_test.rs", "_tests.rs")))
 
 
 def is_workflow(f):  # a workflow's own installed files and state, not the project's code or tests
@@ -114,15 +124,82 @@ def is_workflow(f):  # a workflow's own installed files and state, not the proje
 
 
 def is_code(f):
-    return f.endswith(".py") and not is_test(f) and not is_workflow(f)
+    return f.endswith(SOURCE) and not is_test(f) and not is_workflow(f)
 
 
 def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True).stdout
 
 
-def functions(text):
+def rust(text):
+    """The syntax tree of a Rust source text. across.py's parser is loaded only when there is Rust to read."""
+    import across
+    return across.LANGS[".rs"]["parser"].parse(text.encode()).root_node
+
+
+def with_attributes(node):
+    """The nodes of a node's children that are items, each with its attributes: (first line, item, [attribute text])."""
+    first, marks = None, []
+    for c in node.children:
+        if c.type == "attribute_item":
+            first = first or c.start_point[0] + 1; marks.append(re.sub(r"\s", "", c.text.decode()))
+        elif c.type not in ("line_comment", "block_comment"):
+            yield first or c.start_point[0] + 1, c, marks
+            first, marks = None, []
+
+
+def rust_functions(text):
+    out = {}
+
+    def walk(node, prefix):
+        for first, c, marks in with_attributes(node):
+            named = c.child_by_field_name("type" if c.type == "impl_item" else "name") if c.type in ("impl_item", "mod_item", "trait_item", "function_item") else None
+            q = prefix + named.text.decode() if named else prefix
+            if c.type == "function_item":
+                while q in out:  # two impls of one type can each have a method of this name
+                    q += "'"
+                out[q] = (first, c.end_point[0] + 1, c)
+            walk(c, q + "." if named else prefix)
+
+    walk(rust(text), "")
+    return out
+
+
+def split_inline_tests(text):
+    """A Rust source text as (its code, its items marked #[cfg(test)])."""
+    lines, held = text.splitlines(keepends=True), set()
+
+    def walk(node):
+        for first, c, marks in with_attributes(node):
+            if "#[cfg(test)]" in marks:
+                held.update(range(first - 1, c.end_point[0] + 1))
+            else:
+                walk(c)
+
+    walk(rust(text))
+    return "".join(l for i, l in enumerate(lines) if i not in held), "".join(l for i, l in enumerate(lines) if i in held)
+
+
+def without_inline_tests(repo, start, into):
+    """A git repo in the folder into, with the tags start and end: the .rs files of repo at its start commit and at HEAD,
+    every inline test moved to tests/inline/<file>."""
+    into = pathlib.Path(into); git(into, "init", "-q")
+    for tag, ref in (("start", start), ("end", "HEAD")):
+        git(into, "rm", "-rqf", "--ignore-unmatch", ".")
+        for f in git(repo, "ls-tree", "-r", "--name-only", ref).splitlines():
+            text = git(repo, "show", f"{ref}:{f}")
+            parts = dict(zip((f, f"tests/inline/{f}"), split_inline_tests(text))) if f.endswith(".rs") and is_code(f) else {f: text}
+            for path, part in parts.items():
+                if part or path == f:
+                    (into / path).parent.mkdir(parents=True, exist_ok=True); (into / path).write_text(part)
+        git(into, "add", "-Af"); git(into, "-c", "user.name=m", "-c", "user.email=m@x", "commit", "-q", "--allow-empty", "-m", tag); git(into, "tag", tag)
+    return into
+
+
+def functions(text, f="x.py"):
     """Every def in a source text: qualified name -> (first line with decorators, last line, node). {} if it does not parse."""
+    if f.endswith(".rs"):
+        return rust_functions(text)
     out = {}
     try:
         tree = ast.parse(text)
@@ -153,8 +230,11 @@ def hit(funcs, first, count):
     return ({inner(l, l) for l in range(first, first + count)} if count else {inner(first, first + 1)}) - {None}
 
 
-def cyclomatic(text):
-    """def line -> radon cyclomatic complexity, for every function, method and nested def."""
+def cyclomatic(text, f="x.py"):
+    """def line -> cyclomatic complexity, for every function, method and nested def: radon's, or across.py's for Rust."""
+    if f.endswith(".rs"):
+        import across
+        return {n.start_point[0] + 1: 1 + sum(across.complexity(c, across.LANGS[".rs"]) for c in across.children(n)) for _, _, n in rust_functions(text).values()}
     from radon.complexity import cc_visit
     out, todo = {}, list(cc_visit(text))
     while todo:
@@ -180,7 +260,7 @@ def footprint(repo, start, end="HEAD"):
         lines[f] = (int(a) if a.isdigit() else 0, int(r) if r.isdigit() else 0)
     hunks = lambda f, ctx: [(int(a), int(b or 1), int(c), int(d or 1)) for a, b, c, d in
                             HUNK.findall(git(repo, "diff", f"-U{ctx}", "--no-renames", start, end, "--", f))]
-    groups = {"code": sorted(f for f in status if is_code(f)), "tests": sorted(f for f in status if f.endswith(".py") and is_test(f))}
+    groups = {"code": sorted(f for f in status if is_code(f)), "tests": sorted(f for f in status if f.endswith(SOURCE) and is_test(f))}
     landed = {}
     for g, files in groups.items():
         landed[g] = {"files": len(files), "new_files": sum(status[f] == "A" for f in files),
@@ -192,23 +272,23 @@ def footprint(repo, start, end="HEAD"):
     for f in groups["code"]:
         old = git(repo, "show", f"{start}:{f}") if status[f] != "A" else ""
         new = git(repo, "show", f"{end}:{f}") if status[f] != "D" else ""
-        fo, fn, t_old, t_new = functions(old), functions(new), set(), set()
+        fo, fn, t_old, t_new = functions(old, f), functions(new, f), set(), set()
         for a, b, c, d in hunks(f, 0):
             ho, hn = hit(fo, a, b), hit(fn, c, d)
             t_old |= ho; t_new |= hn; outside += not (ho or hn)
-        cc = cyclomatic(old) if fo else {}
+        cc = cyclomatic(old, f) if fo else {}
         for q in sorted(fo, key=lambda q: fo[q][0]):
             if q in fn and (q in t_old or q in t_new):
                 first, last, node = fo[q]
                 modified.append(f"{f}::{q}")
-                detail.append({"function": f"{f}::{q}", "lines": last - first + 1, "cyclomatic": cc.get(node.lineno),
-                               "cognitive": get_cognitive_complexity(node)})
+                detail.append({"function": f"{f}::{q}", "lines": last - first + 1, "cyclomatic": cc.get(node.start_point[0] + 1 if f.endswith(".rs") else node.lineno),
+                               "cognitive": None if f.endswith(".rs") else get_cognitive_complexity(node)})
         added += [f"{f}::{q}" for q in fn if q not in fo]
         deleted += [f"{f}::{q}" for q in fo if q not in fn]
     landed["code"] |= {"functions_touched": len(modified) + len(added) + len(deleted), "functions_modified": len(modified),
                        "functions_added": len(added), "functions_deleted": len(deleted), "places_outside_functions": outside,
                        "functions_added_list": added, "functions_deleted_list": deleted}
-    landed["other_files"] = sorted(f for f in status if not f.endswith(".py"))
+    landed["other_files"] = sorted(f for f in status if not f.endswith(SOURCE))
     difficulty = {"functions": len(detail), "length": spread([d["lines"] for d in detail]),
                   "cyclomatic": spread([d["cyclomatic"] for d in detail]), "cognitive": spread([d["cognitive"] for d in detail]),
                   "lines_held": sum(d["lines"] for d in detail), "detail": detail}
@@ -240,6 +320,8 @@ def outside(calls, cwd, skip, own, answers):
         search = name in ("Grep", "Glob") or name == "Bash" and bool(SEARCH.search(text))
         cds = [(m.start(1), m.group(1)) for m in CD.finditer(text)] if name == "Bash" else []
         tokens = [(m.start(), re.sub(r"(?<=\w)\.+$", "", m.group())) for m in PATH.finditer(text) if m.group().strip("/")]
+        # A bare .. in a shell command is a folder only as a shell word after a command that takes one: Rust writes .. too.
+        tokens = [(at, t) for at, t in tokens if t != ".." or name != "Bash" or FOLDER.search(text[:at])]
         for at, t in tokens + [(m.end() - 1, "/") for m in SLASH.finditer(text) if name == "Bash"]:
             base = cwd  # the folder the command had moved to by then; the work folder again after a cd this cannot follow
             for _, d in [c for c in cds if c[0] < at]:
@@ -300,7 +382,7 @@ def session_stats(record, start_text=lambda f: "", tracked=(), skip=(), own=(), 
     cwd, calls, results, final = read_record(record)
     rel = lambda p: os.path.normpath(p[len(cwd) + 1:] if cwd and p.startswith(cwd + "/") else p)
     text, mine, seen = {}, {}, {}  # per file: current lines, "written this session" per line, defs edited so far
-    per_file, looks, read, first = {}, 0, set(), None
+    per_file, looks, read, first, chars = {}, 0, set(), None, 0
     n = {k: 0 for k in ("out_of_step", "without_diff", "code_gaps", "tool", "shell", "runs", "runs_failed")}
     rep = {"code": {"same_lines": 0, "same_function": 0}, "tests": {"same_lines": 0, "same_function": 0}}
     wrote = {"code": {"lines_written": 0, "lines_rewritten": 0}, "tests": {"lines_written": 0, "lines_rewritten": 0}}
@@ -339,7 +421,7 @@ def session_stats(record, start_text=lambda f: "", tracked=(), skip=(), own=(), 
                 o += kind in " -"
             new[at:at + h["oldLines"]] = body; now[at:at + h["oldLines"]] = flags
             shift += len(body) - h["oldLines"]
-        fo, fn = functions("\n".join(old)), functions("\n".join(new))
+        fo, fn = functions("\n".join(old), f), functions("\n".join(new), f)
         defs = set().union(*[hit(fo, a, c) for a, c in spans_old], *[hit(fn, a, c) for a, c in spans_new])
         text[f], mine[f] = new, now
         return again, defs, added, redone
@@ -348,7 +430,7 @@ def session_stats(record, start_text=lambda f: "", tracked=(), skip=(), own=(), 
         err, out, res = results.get(cid, (False, "", None))
         cmd = inp.get("command", "") if name == "Bash" else ""
         edits = [(rel(p), h, w) for p, h, w in recorded_edits(name, inp, res)]  # a failed Edit or Write records none
-        edits = [(f, h, w) for f, h, w in edits if not f.startswith(("/", "..")) and f.endswith(".py")]
+        edits = [(f, h, w) for f, h, w in edits if not f.startswith(("/", "..")) and f.endswith(SOURCE)]
         if edits:
             n["shell" if name == "Bash" else "tool"] += 1
         for f, hunks, whole in edits:
@@ -369,16 +451,17 @@ def session_stats(record, start_text=lambda f: "", tracked=(), skip=(), own=(), 
             g["same_lines"] += again; g["same_function"] += bool(again or defs & seen.setdefault(f, set()))
             seen[f] |= defs
         if first is None and not edits and name in ("Read", "Grep", "Glob", "Bash"):
-            looks += 1
+            looks += 1; chars += len(out)
             named = [inp.get("file_path") or inp.get("path") or ""] if name in ("Read", "Grep") else []
             for seg in re.split(r"&&|\|\||[;|\n]", cmd):
                 if READ_VERB.match(seg.strip()):
                     named += re.findall(r"[\w./@+-]+", seg)
             read |= {rel(p) for p in named if p} & set(tracked) if tracked else {rel(p) for p in named if p and "." in p}
-        if name == "Bash" and re.search(r"\bpytest\b", cmd):
-            n["runs"] += 1; n["runs_failed"] += bool(err or FAILED.search(out))
+        if name == "Bash" and re.search(r"\bpytest\b|\bcargo (test|t)\b", cmd):
+            n["runs"] += 1; n["runs_failed"] += bool(err or FAILED.search(out) or re.search(r"test result: FAILED|error: could not compile", out))
     code_edits = {f: c for f, c in sorted(per_file.items()) if is_code(f)}
     attention = {"looks_before_first_code_edit": looks, "files_read_before_first_code_edit": len(read), "files_read_list": sorted(read),
+                 "chars_read_before_first_code_edit": chars,
                  "first_code_edit_seen": first is not None, "tool_calls": len(calls), "turns": final.get("num_turns"),
                  "cost_usd": final.get("total_cost_usd"), "output_tokens": (final.get("usage") or {}).get("output_tokens")}
     w = wrote["code"]
@@ -391,6 +474,22 @@ def session_stats(record, start_text=lambda f: "", tracked=(), skip=(), own=(), 
               "repeated_in_tests": rep["tests"], "edits_out_of_step": n["out_of_step"], "edits_without_diff": n["without_diff"],
               "test_runs": n["runs"], "test_runs_failed": n["runs_failed"]}
     return attention, rework, outside(calls, cwd, list(skip), list(own), list(answers)) if cwd else None
+
+
+def suite_counts(W, cwd):
+    """The suite in cwd, run with the project W's own tools."""
+    if not (W / "Cargo.toml").exists():
+        return pytest_counts(W / ".venv/bin/python", cwd)
+    with tempfile.TemporaryDirectory() as target:
+        try:
+            p = subprocess.run(["cargo", "test", "--no-fail-fast"], cwd=cwd, capture_output=True, text=True, timeout=1800, env={**os.environ, "CARGO_TARGET_DIR": target})
+        except subprocess.TimeoutExpired:
+            return {"passed": 0, "failed": 1, "summary": "no result: stopped after 1800 s"}
+    found = re.findall(r"^test result: \w+\. (\d+) passed; (\d+) failed", p.stdout, re.M)
+    if not found:
+        return {"passed": 0, "failed": 1, "summary": "no result: " + (p.stderr.strip().splitlines() or [""])[-1]}
+    passed, failed = (sum(int(r[i]) for r in found) for i in (0, 1))
+    return {"passed": passed, "failed": failed, "summary": f"{failed} failed, {passed} passed"}
 
 
 def pytest_counts(python, cwd):
@@ -406,7 +505,15 @@ def pytest_counts(python, cwd):
 
 def test_functions(text_by_file):
     return {f"{path}::{q}": ast.get_source_segment(text, v[2]) for path, text in text_by_file.items()
-            for q, v in functions(text).items() if q.split(".")[-1].startswith("test")}
+            for q, v in functions(text).items() if q.split(".")[-1].startswith("test")} if not any(f.endswith(".rs") for f in text_by_file) else {
+            f"{path}::{q}": v[2].text.decode() for path, text in text_by_file.items() for q, v in functions(text, path).items() if is_rust_test(v[2])}
+
+
+def is_rust_test(node):
+    marks, before = [], node.prev_sibling
+    while before is not None and before.type in ("attribute_item", "line_comment", "block_comment"):
+        marks.append(re.sub(r"\s", "", before.text.decode())); before = before.prev_sibling
+    return "#[test]" in marks
 
 
 def hidden(report):
@@ -422,7 +529,11 @@ def main():
     W, start = out / "project", (out / "start").read_text().strip()
     run = json.loads((out / "run.json").read_text())
     tracked = set(git(W, "ls-tree", "-r", "--name-only", start).splitlines())
-    landed, difficulty = footprint(W, start)
+    if (W / "Cargo.toml").exists():
+        with tempfile.TemporaryDirectory() as tmp:
+            landed, difficulty = footprint(without_inline_tests(W, start, tmp), "start", "end")
+    else:
+        landed, difficulty = footprint(W, start)
     cfg = W / ".venv/pyvenv.cfg"  # its "home" line names the bin folder of the Python installation the .venv points at
     python = [str(pathlib.Path(l.split("=", 1)[1].strip()).parent) for l in (cfg.read_text().splitlines() if cfg.exists() else []) if l.startswith("home")]
     attention, rework, audit = session_stats(out / "session.jsonl", lambda f: git(W, "show", f"{start}:{f}") if f in tracked else "", tracked,
@@ -432,18 +543,20 @@ def main():
     rework["reliable"] = attention["first_code_edit_seen"] and not (rework["code_files_changed_unrecorded"] or rework["code_files_not_reproduced"]
                                                                     or rework["code_edit_gaps"])
 
-    before = {f: git(W, "show", f"{start}:{f}") for f in tracked if f.endswith(".py") and is_test(f)}
-    after = {f: (W / f).read_text() for f in git(W, "ls-files").splitlines() if f.endswith(".py") and is_test(f)}
-    tb, ta = test_functions(before), test_functions(after)
-    own = pytest_counts(W / ".venv/bin/python", W)
+    before = {f: git(W, "show", f"{start}:{f}") for f in tracked if f.endswith(SOURCE) and is_test(f)}
+    after = {f: (W / f).read_text() for f in git(W, "ls-files").splitlines() if f.endswith(SOURCE) and is_test(f)}
+    inline = lambda files, read: {f: split_inline_tests(read(f))[1] for f in files if f.endswith(".rs") and is_code(f)}
+    tb = test_functions(before | inline(tracked, lambda f: git(W, "show", f"{start}:{f}")))
+    ta = test_functions(after | inline(git(W, "ls-files").splitlines(), lambda f: (W / f).read_text()))
+    own = suite_counts(W, W)
     with tempfile.TemporaryDirectory() as tmp:  # the starting tests against the changed code
         probe = pathlib.Path(tmp) / "probe"
-        shutil.copytree(W, probe, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", ".pytest_cache"))
+        shutil.copytree(W, probe, ignore=shutil.ignore_patterns(".git", ".venv", "target", "__pycache__", ".pytest_cache"))
         for f in after:
             (probe / f).unlink(missing_ok=True)
         for f, text in before.items():
             (probe / f).parent.mkdir(parents=True, exist_ok=True); (probe / f).write_text(text)
-        old = pytest_counts(W / ".venv/bin/python", probe)
+        old = suite_counts(W, probe)
 
     np_, nt, nf = hidden(out / "hidden-new.json")
     rp, rt, rf = hidden(out / "hidden-regression.json")

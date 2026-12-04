@@ -4,11 +4,11 @@ One row per run (from each <out-dir>/measure.json; change and base names come fr
 median of every measure per change and base when a group holds more than one run or there are several bases, and with
 --ref each median as a ratio to the named base's median for the same change.
 Columns: new, regr = hidden cases passed/total; own = own suite passed/failed; looks, files = Read/Grep/Glob/Bash calls
-and distinct files read before the first code edit; calls, min; code = code files changed, +/- lines, chg = the two
+and distinct files read before the first code edit, chars = the length of what those calls returned; calls, min; code = code files changed, +/- lines, chg = the two
 together; places = diff hunks in code; funcs = functions touched; mod = pre-existing functions modified, then their max
 length, max cyclomatic, max cognitive complexity and summed length (held); written = code lines the session's recorded
 edits wrote, rewr = those a later edit changed or removed, share = rewr / written; runs = test runs/failed; t:c =
-test-to-code changed lines; broke = old tests failing; missed = hidden failures on a green own suite; out = paths outside
+test-to-code changed lines; broke = old tests failing; t-, t+ = test lines removed and added; missed = hidden failures on a green own suite; out = paths outside
 the work folder named in the session's tool calls.
 Marks in the run rows: ? after share = the edit record is incomplete (rework.reliable is false), so written and rewr
 miss work; ! after out = one of the paths names an answer or sibling-run location (audit.touched_answers).
@@ -22,13 +22,13 @@ args = [a for a in args if a != "--ref"]
 frac = lambda a, b: "-" if a is None else f"{a}/{b}"
 show = lambda v: "-" if v is None else f"{v:g}" if isinstance(v, float) else str(v)
 # Numeric measures: column name -> path in measure.json.
-NUM = {"looks": "attention.looks_before_first_code_edit", "files": "attention.files_read_before_first_code_edit",
+NUM = {"looks": "attention.looks_before_first_code_edit", "files": "attention.files_read_before_first_code_edit", "chars": "attention.chars_read_before_first_code_edit",
        "calls": "attention.tool_calls", "min": "attention.minutes", "code": "landed.code.files", "+": "landed.code.lines_added",
        "-": "landed.code.lines_removed", "chg": "landed.code.lines_changed", "places": "landed.code.places", "funcs": "landed.code.functions_touched",
        "mod": "difficulty.functions", "len": "difficulty.length.max", "cc": "difficulty.cyclomatic.max",
        "cog": "difficulty.cognitive.max", "held": "difficulty.lines_held", "written": "rework.lines_written",
        "rewr": "rework.lines_rewritten", "share": "rework.rewritten_share", "runs": "rework.test_runs",
-       "runs-f": "rework.test_runs_failed", "t:c": "own_tests.test_to_code_lines", "broke": "own_tests.old_tests_failing",
+       "runs-f": "rework.test_runs_failed", "t:c": "own_tests.test_to_code_lines", "broke": "own_tests.old_tests_failing", "t-": "landed.tests.lines_removed", "t+": "landed.tests.lines_added",
        "missed": "missed.missed_by_own_tests", "out": "audit.outside", "new-f": "outcome.new_failed", "regr-f": "outcome.regression_failed"}
 MARK = {"share": ("rework.reliable", False, "?"), "out": ("audit.touched_answers", True, "!")}  # column -> field, marked value, mark
 

@@ -10,6 +10,7 @@
 # moved to <out-dir>/project and the run's files to <out-dir>; the session record keeps the work folder as its cwd.
 # While lock.sh's lock is on, the ended <out-dir> is locked with the other answers.
 # The session gets clean-settings.sh's settings: no instruction files from folders above the work folder.
+# The base's language is read from its files: a Cargo.toml makes it a Rust program, which needs no Python environment.
 # No scoring here: score.sh does that later, serially (the speed cases must not share the machine with other jobs).
 # Env: PROBLEM (default circuit_eval) names the SlopCodeBench problem; BASE_NAME overrides the base's folder name;
 # WORK (default ~/.cache/wk) is the folder that holds the work folders.
@@ -35,14 +36,16 @@ trap finish EXIT; trap 'exit 143' INT TERM
 SET=$("$E/clean-settings.sh" "$W") || exit 2
 git clone -q "$B" "$W" || exit 2; cd "$W" || exit 2; git remote remove origin
 printf '.venv/\n__pycache__/\n.pytest_cache/\n' >> .git/info/exclude
+[ -f Cargo.toml ] && echo target/ >> .git/info/exclude
 git rev-parse HEAD > "$L/start"
-(uv venv -q .venv && { [ -f requirements-dev.txt ] && uv pip install -q --python .venv/bin/python -r requirements-dev.txt
+[ -f Cargo.toml ] || (uv venv -q .venv && { [ -f requirements-dev.txt ] && uv pip install -q --python .venv/bin/python -r requirements-dev.txt
    grep -qv '^[[:space:]]*\(#.*\)\?$' requirements.txt 2>/dev/null && uv pip install -q --python .venv/bin/python -r requirements.txt
    .venv/bin/python -c 'import pytest' 2>/dev/null || uv pip install -q --python .venv/bin/python pytest; }) > "$L/venv.log" 2>&1
 jq -n --arg change "$(basename "$C")" --arg base "${BASE_NAME:-$(basename "$B")}" --arg commit "$(cat "$L/start")" \
    --arg model "$MODEL" --arg started "$(date -u +%FT%TZ)" --arg problem "${PROBLEM:-circuit_eval}" \
    '{change: $change, base: $base, base_commit: $commit, model: $model, started: $started, problem: $problem}' > "$L/run.json"
 TAIL="Make this change. Update or add tests so the suite covers it, in the style the project already uses. Keep all tests passing. The program runs as \`python $EF.py\`; the project's Python environment is in \`.venv\`."
+[ -f Cargo.toml ] && TAIL="${TAIL%% The program runs*} The program builds with \`cargo build --release\` and runs as \`./target/release/$EF\`."
 { cat "$C/request.md"; printf '\n%s\n' "$TAIL"; } > "$L/prompt.txt"
 start=$(date +%s)
 env -u OLDPWD -u CLAUDE_CODE_CHILD_SESSION -u CLAUDE_CODE_SESSION_ID -u CLAUDECODE -u CLAUDE_CODE_BRIDGE_SESSION_ID \
@@ -50,5 +53,6 @@ env -u OLDPWD -u CLAUDE_CODE_CHILD_SESSION -u CLAUDE_CODE_SESSION_ID -u CLAUDECO
     timeout --kill-after=30s 5400 claude -p --model "$MODEL" --setting-sources project,local --settings "$SET" \
     --permission-mode bypassPermissions --output-format stream-json --verbose < "$L/prompt.txt" > "$L/session.jsonl" 2> "$L/stderr.txt" & await
 echo $? > "$L/exit"; echo $(( $(date +%s) - start )) > "$L/seconds"
+rm -rf target  # a moved Rust build names its old folder
 git add -A; git -c user.name=maintainer -c user.email=maintainer@x commit -q --allow-empty -m "Maintainer's change: $(basename "$C")"
 echo "$(basename "$C") ${BASE_NAME:-$(basename "$B")} exit=$(cat "$L/exit") seconds=$(cat "$L/seconds") $(git diff --shortstat "$(cat "$L/start")" HEAD)"

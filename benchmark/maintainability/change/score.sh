@@ -14,15 +14,19 @@ set -uo pipefail
 [ -f "$OUT/exit" ] || { echo "no finished run in $OUT" >&2; exit 2; }
 EF=$(sed -n 's/^entry_file:[[:space:]]*//p' "$SCB_PROBLEMS/$PROBLEM/config.yaml")
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+ENTRY="$W/.venv/bin/python $T/$EF.py"; RUST=; [ -f "$W/Cargo.toml" ] && { RUST=1; ENTRY="$T/target/release/$EF"; }
 # The program without its own tests and pytest settings, so only the hidden cases and their conftest are collected.
-tar -C "$W" --exclude=./.git --exclude=./.venv --exclude=./tests --exclude=./conftest.py --exclude=./pytest.ini \
+tar -C "$W" --exclude=./.git --exclude=./.venv --exclude=./target --exclude=./tests --exclude=./conftest.py --exclude=./pytest.ini \
     --exclude=./pyproject.toml --exclude=./setup.cfg --exclude=__pycache__ -cf - . | tar -C "$T" -xf -
+[ -n "$RUST" ] && { mkdir "$T/b"; git -C "$W" archive HEAD | tar -x -C "$T/b"; (cd "$T/b" && CARGO_TARGET_DIR="$T/target" cargo build --release) > "$OUT/build.txt" 2>&1; rm -rf "$T/b"; }
 mkdir "$T/tests"; tar -C "$C/tests" --exclude=__pycache__ -cf - . | tar -C "$T/tests" -xf -
 rm -f "$OUT/hidden-new.json" "$OUT/hidden-regression.json"
 # 600 s a case and 2 h overall: an unchanged program runs most speed cases into their limits (about 9 minutes in all).
 (cd "$T" && timeout 7200 uvx -q --with pytest-json-report --with pytest-timeout pytest -q -p no:cacheprovider --timeout=600 --rootdir=. \
-   --entrypoint="$W/.venv/bin/python $T/$EF.py" --confcutdir=tests --json-report --json-report-file="$OUT/hidden-new.json" tests) > "$OUT/hidden-new.txt" 2>&1 || true
-if [ -x "$C/run-regression.sh" ] || [ -f "$C/run-regression.sh" ]; then
+   --entrypoint="$ENTRY" --confcutdir=tests --json-report --json-report-file="$OUT/hidden-new.json" tests) > "$OUT/hidden-new.txt" 2>&1 || true
+if [ -n "$RUST" ] && [ -d "$C/regression-tests" ]; then
+  HIDDEN_TESTS="$C/regression-tests" "$K/build/hidden-tests.sh" "$W" "${CHECKPOINT:-8}" "$PROBLEM" "$OUT/hidden-regression.json" > "$OUT/hidden-regression.txt" 2>&1 || true
+elif [ -x "$C/run-regression.sh" ] || [ -f "$C/run-regression.sh" ]; then
   bash "$C/run-regression.sh" "$W" "$OUT/hidden-regression.json" > "$OUT/hidden-regression.txt" 2>&1 || true
 else
   "$K/build/hidden-tests.sh" "$W" "${CHECKPOINT:-8}" "$PROBLEM" "$OUT/hidden-regression.json" > "$OUT/hidden-regression.txt" 2>&1 || true
