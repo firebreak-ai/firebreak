@@ -4,7 +4,7 @@ Firebreak brings agent skills, their guides and a few Python scripts to a target
 
 ## The build workflow
 
-The documented way to build a change is the `fbk-build` skill. The plan for a change is its tests: real tests in the project's own language, each under a plan mark, a block of comment lines starting `fbk:planned` that states the rule, its examples, where they come from and the function or module that owns the job. The operator approves a plain-language list of those rules and examples once. The [0.7.0 plan](0.7.0/plan.md) records the scope and the evaluations behind it.
+The documented way to build a change is the `fbk-build` skill. The plan for a change is its tests: real tests in the project's own language, each under a plan mark, a block of comment lines starting `fbk:planned` that states the requirement, its examples, where they come from and the function or module that owns the job. The operator approves a plain-language list of those requirements and examples once. The [0.7.0 plan](0.7.0/plan.md) records the scope and the evaluations behind it.
 
 Three parts do the work:
 
@@ -16,7 +16,7 @@ The tool does not read test code, judge a test body, or judge the structure of t
 
 ## Existing code
 
-`fbk-refactor` and `fbk-test-cleanup` work on one target of existing code each, as a piece of work separate from any build. Both settle the target's rules first, then score its tests with a kit of wrong versions and correct rewrites that a separate subagent writes. `run-kit.py` runs the tests against each kit file in a disposable copy of the project. The shared procedure and kit brief are in `fbk-docs/scoring-kit/`; the refactor skill follows the refactor guide, and test cleanup reads the [test-integrity guide](../assets/fbk-docs/test-integrity.md). Each run commits on its own branch with a report under `.fbk/refactor/` or `.fbk/test-cleanup/`.
+`fbk-refactor` and `fbk-test-cleanup` work on one target of existing code each, as a piece of work separate from any build. Both settle the target's requirements first, then score its tests with a kit of wrong versions and correct rewrites that a separate subagent writes. `run-kit.py` runs the tests against each kit file in a disposable copy of the project. The shared procedure and kit brief are in `fbk-docs/scoring-kit/`; the refactor skill follows the refactor guide, and test cleanup reads the [test-integrity guide](../assets/fbk-docs/test-integrity.md). Each run commits on its own branch with a report under `.fbk/refactor/` or `.fbk/test-cleanup/`.
 
 ## Other skills
 

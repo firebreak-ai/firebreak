@@ -11,9 +11,16 @@
 - **Benchmark kit: the cost of a later change, for Rust builds.** `change/run.sh`, `change/score.sh` and `measure/measure.py` work on Rust codebases, and `change/make-base.sh` turns a finished build into a codebase for maintainers. The scorecard also counts the text read before the first code edit, and test lines added and removed. The results for six Rust builds are in the 0.7.5 plan.
 - **Rust results in the README:** three builds each of Firebreak and the specification with no skills or method.
 
+### Changed
+
+- **Build workflow: an answer is recorded as the decision it settles.** The plan guide asks for the question as it was put, with any recommendation, and the answer in full, including what the operator agreed to by saying yes. In a replayed change, a build recorded only part of an agreed scope and the part it dropped never became a requirement; with the reworded line, three of three builds recorded the scope in full and passed every hidden check of that change.
+- **Build workflow: the planning and refactor guides are reworded in plain language.** Their sentences say who does what, in common words, without compressed phrases such as "the planned tests that carry it" or "a difference that correcting the marks does not remove". The refactor guide asks the agent to try a split where requirements change independently, in place of a "boundary trial" between "policies". The other build guides, the refactor skill and `fbk.py`'s messages use the same words, and say the build "has reached" a test where they said the test "has had its turn". What the guides ask for is unchanged.
+- **"Requirement" and "rule" now mean two different things.** A requirement is something the software being built must do; a rule is a practice for writing good code, such as the four rules of simple design. The plan mark's `rule:` field is now `requirement:`, and `fbk.py` no longer reads `rule:`. The build guides, the refactor guide, the test-cleanup and refactor skills, the scoring kit and `fbk.py`'s printouts use "requirement" for what the software must do, and the glossary defines both terms.
+
 ### Fixed
 
 - **The build workflow's lint check sees findings a linter prints to standard error,** as `cargo clippy` does. It read only standard output, so for such a linter it counted no findings and never refused a step.
+- **The planning guide gives the end-to-end first test's mark as the tool reads it,** `skeleton: true`. It said `skeleton=True`, which the tool ignores, so that test was not built first.
 
 ## [0.7.4]
 

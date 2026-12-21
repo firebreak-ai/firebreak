@@ -53,21 +53,33 @@ Every term used in firebreak artifacts shapes downstream agent behavior. Mislead
 
 ---
 
+### rule
+
+**Definition**: A practice for writing good code: the four rules of simple design, the guidance in Firebreak's skills and references, and good practice the agent already knows. What the software itself must do is a requirement.
+
+**LLM priors activated**: "Rule" also reads as a business rule or a constraint the software enforces. Risk: read as what the code must do; in Firebreak that is always a requirement.
+
+### requirement
+
+**Definition**: Something the software being built must do, in the operator's terms. Each behavioural acceptance test checks one requirement through its examples, and its plan mark names it in the `requirement:` field.
+
+**LLM priors activated**: "Requirement" suggests a formal requirements document. Risk: read as a long written specification; here a requirement is one plain-language statement the operator agreed, checked by one test.
+
 ### change detector
 
-**Definition**: A test that fails when the code is changed in a way that keeps every agreed rule true, for example an internal function renamed or a message nobody decided reworded. It costs upkeep on every correct change and catches no bug the rules define. Test cleanup confirms one by running the test against a correct rewrite from its scoring kit.
+**Definition**: A test that fails when the code is changed in a way that keeps every agreed requirement true, for example an internal function renamed or a message nobody decided reworded. It costs upkeep on every correct change and catches no bug the requirements define. Test cleanup confirms one by running the test against a correct rewrite from its scoring kit.
 
-**LLM priors activated**: "Detector" sounds useful, as if the test guards something; the name is intentionally ironic, since what it detects is change, not error. Risk: read as any test that fails after a code change; a test that fails because a rule broke is doing its job.
+**LLM priors activated**: "Detector" sounds useful, as if the test guards something; the name is intentionally ironic, since what it detects is change, not error. Risk: read as any test that fails after a code change; a test that fails because a requirement broke is doing its job.
 
 ### test cleanup
 
-**Definition**: The standalone skill `fbk-test-cleanup`, which works on an existing project's tests one operator-chosen target at a time, as its own piece of work. It settles the rules the code must follow from evidence (a document states it, something outside the target depends on it, or it guards safety or security) and asks the operator only when sources conflict; the tests are trimmed, strengthened where a plausible bug would escape, and merged, all checked against a scoring kit; the result is a test-only commit with a committed report at `.fbk/test-cleanup/<target>.md`, followed by tests-first commits for any production change the operator approves.
+**Definition**: The standalone skill `fbk-test-cleanup`, which works on an existing project's tests one operator-chosen target at a time, as its own piece of work. It settles the requirements the code must meet from evidence (a document states it, something outside the target depends on it, or it guards safety or security) and asks the operator only when sources conflict; the tests are trimmed, strengthened where a plausible bug would escape, and merged, all checked against a scoring kit; the result is a test-only commit with a committed report at `.fbk/test-cleanup/<target>.md`, followed by tests-first commits for any production change the operator approves.
 
 **LLM priors activated**: "Cleanup" reads as tidying style or formatting. Risk: read as cosmetic; it removes and rewrites tests and can add them, and every change carries run evidence.
 
 ### scoring kit
 
-**Definition**: The set of small code changes test cleanup judges a suite with: wrong versions, each breaking one rule in a way an implementer plausibly might, and correct rewrites, each keeping every rule true while changing what no rule fixes. A separate subagent writes it from the rules and the production code alone, without seeing the tests, before any test changes, and the subagent that edits the tests never sees it, so the kit result measures the tests rather than serving as their target. Each change is applied only in a disposable copy of the project.
+**Definition**: The set of small code changes test cleanup judges a suite with: wrong versions, each breaking one requirement in a way an implementer plausibly might, and correct rewrites, each keeping every requirement true while changing what no requirement fixes. A separate subagent writes it from the requirements and the production code alone, without seeing the tests, before any test changes, and the subagent that edits the tests never sees it, so the kit result measures the tests rather than serving as their target. Each change is applied only in a disposable copy of the project.
 
 **LLM priors activated**: "Scoring" suggests a numeric grade; the kit gives a pass or fail per change, not a score. "Kit" suggests reusable tooling; it is rebuilt when the production code changes.
 
@@ -79,25 +91,25 @@ Every term used in firebreak artifacts shapes downstream agent behavior. Mislead
 
 ### behavioural acceptance test
 
-**Definition**: A test of one behaviour the operator approved, checked through examples of its rule in terms the operator could read: given a starting state, when something happens, then an observable result. The examples show the rule's boundaries and a typical case or two. It goes through the real interface of the function or module that owns the rule and asserts only what the examples state. In the build workflow these tests are the plan for a change and its lasting record.
+**Definition**: A test of one behaviour the operator approved, checked through examples of its requirement in terms the operator could read: given a starting state, when something happens, then an observable result. The examples show the requirement's boundaries and a typical case or two. It goes through the real interface of the function or module that owns the requirement and asserts only what the examples state. In the build workflow these tests are the plan for a change and its lasting record.
 
 **LLM priors activated**: "Acceptance test" suggests a slow end-to-end test through the user interface. Risk: read as a test level; it names what the test is evidence of, an approved behaviour, and most are fast tests of one owner.
 
 ### plan mark
 
-**Definition**: The block of comment lines, in the language's own comment style, that starts `fbk:planned` and sits directly above a planned test. It gives the test's name, its rule, one `example` line for each example the test checks, the source in the request or a recorded answer, the owner, and the action (`add`, `change`, `remove` or `protect`). `fbk.py` reads plan marks as text and fingerprints them at approval.
+**Definition**: The block of comment lines, in the language's own comment style, that starts `fbk:planned` and sits directly above a planned test. It gives the test's name, its requirement, one `example` line for each example the test checks, the source in the request or a recorded answer, the owner, and the action (`add`, `change`, `remove` or `protect`). `fbk.py` reads plan marks as text and fingerprints them at approval.
 
 **LLM priors activated**: "Mark" suggests a test-framework marker or decorator. Risk: read as something the test runner interprets; a plan mark is a comment that only `fbk.py` and readers use.
 
 ### acceptance label
 
-**Definition**: What a plan mark becomes when its plan finishes: a comment block starting `fbk:acceptance` that keeps the test's name, rule and example. Later plans leave a labelled test alone unless they change or remove it, in which case a new plan mark goes directly above the label.
+**Definition**: What a plan mark becomes when its plan finishes: a comment block starting `fbk:acceptance` that keeps the test's name, requirement and example. Later plans leave a labelled test alone unless they change or remove it, in which case a new plan mark goes directly above the label.
 
 **LLM priors activated**: "Label" signals a passive tag, intended. Risk: read as a claim that the test was accepted by a review; it records that the operator approved the example.
 
-### owner (of a rule)
+### owner (of a requirement)
 
-**Definition**: The function or module that already does the job a rule concerns, found by responsibility as well as by name during the plan step's survey. A rule extends or changes its owner; a new owner is planned only when no existing one fits, and the plan states why. Tests are grouped into build tasks by owner.
+**Definition**: The function or module that already does the job a requirement concerns, found by what it does as well as by its name during the plan step's survey. A requirement extends or changes its owner; a new owner is planned only when no existing one fits, and the plan states why. Tests are grouped into build tasks by owner.
 
 **LLM priors activated**: "Owner" suggests a person or team responsible for code. Here it is a place in the code.
 

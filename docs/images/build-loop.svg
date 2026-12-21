@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 545" width="760" role="img" aria-labelledby="t d">
   <title id="t">The build loop, one test at a time</title>
-  <desc id="d">Every planned test starts skipped. For each test in turn, Firebreak removes its skip and sees it fail, makes it pass with the smallest change, refactors the code that step touched, and closes the step only when the whole suite and the linter pass. A picture of the code grows as each test passes and gets simpler at each refactor. When every test passes, a fresh agent refactors the whole change and merges a rule that had been written in two places.</desc>
+  <desc id="d">Every planned test starts skipped. For each test in turn, Firebreak removes its skip and sees it fail, makes it pass with the smallest change, refactors the code that step touched, and closes the step only when the whole suite and the linter pass. A picture of the code grows as each test passes and gets simpler at each refactor. When every test passes, a fresh agent refactors the whole change and merges a requirement that had been written in two places.</desc>
   <style>
     text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
     .lane { font-size: 13px; font-weight: 600; letter-spacing: .08em; fill: #59636e; }
@@ -388,7 +388,7 @@
   <g class="ct1">
     <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="394" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="401" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="408" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="415" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="422" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="436" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="443" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="450" width="195" height="4" rx="2"/><rect class="bar n" x="48" y="457" width="26" height="4" rx="2"/>
     <text class="s" x="344" y="374" text-anchor="end">11 lines</text>
-    <text class="s" x="195" y="516" text-anchor="middle">refactored: one rule instead of two branches</text>
+    <text class="s" x="195" y="516" text-anchor="middle">refactored: one requirement, not two branches</text>
   </g>
   <g class="cm2">
     <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar g" x="64" y="394" width="169" height="4" rx="2"/><rect class="bar g" x="80" y="401" width="130" height="4" rx="2"/><rect class="bar g" x="64" y="408" width="65" height="4" rx="2"/><rect class="bar g" x="80" y="415" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="422" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="429" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="436" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="443" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="450" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="464" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="471" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="478" width="195" height="4" rx="2"/><rect class="bar n" x="48" y="485" width="26" height="4" rx="2"/>
@@ -413,7 +413,7 @@
   <g class="cfound">
     <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar o" x="64" y="394" width="169" height="4" rx="2"/><rect class="bar o" x="80" y="401" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="408" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="415" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="422" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="429" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="436" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="450" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="457" width="169" height="4" rx="2"/><rect class="bar o" x="64" y="464" width="156" height="4" rx="2"/><rect class="bar o" x="64" y="471" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="478" width="195" height="4" rx="2"/><rect class="bar n" x="48" y="485" width="26" height="4" rx="2"/>
     <text class="s" x="344" y="374" text-anchor="end">15 lines</text>
-    <text class="s" x="195" y="516" text-anchor="middle">the final refactor sees one rule written twice</text>
+    <text class="s" x="195" y="516" text-anchor="middle">the final refactor sees a requirement written twice</text>
   </g>
   <g class="cfinal">
     <rect class="bar n" x="48" y="380" width="117" height="4" rx="2"/><rect class="bar n" x="64" y="387" width="156" height="4" rx="2"/><rect class="bar n" x="64" y="394" width="169" height="4" rx="2"/><rect class="bar n" x="64" y="401" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="408" width="143" height="4" rx="2"/><rect class="bar n" x="64" y="415" width="104" height="4" rx="2"/><rect class="bar n" x="64" y="422" width="78" height="4" rx="2"/><rect class="bar n" x="48" y="429" width="26" height="4" rx="2"/><rect class="bar n" x="48" y="443" width="130" height="4" rx="2"/><rect class="bar n" x="64" y="450" width="169" height="4" rx="2"/><rect class="bar n" x="64" y="457" width="182" height="4" rx="2"/><rect class="bar n" x="64" y="464" width="195" height="4" rx="2"/><rect class="bar n" x="48" y="471" width="26" height="4" rx="2"/>
@@ -454,5 +454,5 @@
   <rect class="bar g" x="420" y="468" width="34" height="4" rx="2"/>
   <text class="s" x="464" y="473">written in this step</text>
   <rect class="bar o" x="420" y="490" width="34" height="4" rx="2"/>
-  <text class="s" x="464" y="495">one rule in two places</text>
+  <text class="s" x="464" y="495">one requirement in two places</text>
 </svg>

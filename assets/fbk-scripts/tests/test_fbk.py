@@ -43,7 +43,7 @@ check test_shout "$(shout a)" A
 REMOVE = '''# fbk:planned
 # test: test_old_alias
 # action: remove
-# rule: greet prints Hello
+# requirement: greet prints Hello
 # example: greet prints one word.
 # source: request: now prints Hello, not Hi
 # reason: it only repeats the greeting test
@@ -52,7 +52,7 @@ check test_old_alias "$(greet | wc -w | tr -d ' ')" 1
 
 DOUBLE_ZERO = '''# fbk:planned
 # test: test_double_zero
-# rule: double doubles a number
+# requirement: double doubles a number
 # example: double 0 gives 0.
 # source: answer: 1
 # owner: app.double
@@ -62,7 +62,7 @@ skip check test_double_zero "$(double 0 2>/dev/null)" 0
 PLANNED = HEAD + '''# fbk:planned
 # test: test_greet_says_hi
 # action: change
-# rule: greet prints Hello
+# requirement: greet prints Hello
 # example: greet prints Hello.
 # source: request: The `greet` command now prints Hello
 # owner: app.greet
@@ -72,13 +72,13 @@ check test_greet_says_hi "$(greet)" Hi
 ''' + REMOVE + '''# fbk:planned
 # test: test_shout
 # action: protect
-# rule: shout is unchanged
+# requirement: shout is unchanged
 # example: shout a gives A.
 # owner: app.shout
 check test_shout "$(shout a)" A
 # fbk:planned
 # test: test_double_two
-# rule: double doubles a number
+# requirement: double doubles a number
 # example: double 2 gives 4.
 # example: double 3 gives 6.
 # source: request: double 2 prints 4
@@ -91,31 +91,31 @@ skip check test_double_two "$(double 2 2>/dev/null) $(double 3 2>/dev/null)" "4 
 BODIES = PLANNED.replace('check test_greet_says_hi "$(greet)" Hi', 'skip check test_greet_says_hi "$(greet)" Hello')
 STEPPED = ("test_greet_says_hi", "test_double_two", "test_double_zero")
 
-# The test file once every test has had its turn, the test marked for removal is gone and the plan is finished.
+# The test file once the build has reached every test, the test marked for removal is gone and the plan is finished.
 FINISHED = HEAD + '''# fbk:acceptance
 # test: test_greet_says_hi
-# rule: greet prints Hello
+# requirement: greet prints Hello
 # example: greet prints Hello.
 check test_greet_says_hi "$(greet)" Hello
 # fbk:acceptance
 # test: test_shout
-# rule: shout is unchanged
+# requirement: shout is unchanged
 # example: shout a gives A.
 check test_shout "$(shout a)" A
 # fbk:acceptance
 # test: test_double_two
-# rule: double doubles a number
+# requirement: double doubles a number
 # example: double 2 gives 4.
 # example: double 3 gives 6.
 check test_double_two "$(double 2 2>/dev/null) $(double 3 2>/dev/null)" "4 6"
 # fbk:acceptance
 # test: test_double_zero
-# rule: double doubles a number
+# requirement: double doubles a number
 # example: double 0 gives 0.
 check test_double_zero "$(double 0 2>/dev/null)" 0
 ''' + TAIL
 
-DOUBLE_FOUR = ('# fbk:planned\n# test: test_double_four\n# rule: double doubles a number\n# example: double 4 gives 8.\n'
+DOUBLE_FOUR = ('# fbk:planned\n# test: test_double_four\n# requirement: double doubles a number\n# example: double 4 gives 8.\n'
                '# source: request: double 2 prints 4\n# owner: app.double\nskip check test_double_four "$(double 4 2>/dev/null)" 8\n')
 
 # A linter over the production code: one `path:line:` line per TODO. The plan starts with 4 findings, all in notes.txt.
@@ -226,7 +226,7 @@ class Project:
         return self
 
     def built(self, bodies="author", *options, last_review=True):
-        """Every planned test has had its turn and review; only the test marked for removal stands in the way."""
+        """The build has reached and reviewed every planned test; only the test marked for removal stands in the way."""
         self.approved(bodies, *options)
         bodies_text = self.planned_text(BODIES)
         if bodies == "author":
@@ -274,7 +274,7 @@ def assert_finished_record(project):
 @pytest.mark.parametrize("comment", ["// {}", "-- {}", " * {}", "/* {} */", "<!-- {} -->", "    # {}"])
 def test_a_mark_is_read_in_any_comment_style(project, comment):
     project.init()
-    project.tests(mark(comment, test="adds two", rule="double doubles a number", example="double 2 gives 4.",
+    project.tests(mark(comment, test="adds two", requirement="double doubles a number", example="double 2 gives 4.",
                        source="request: double 2 prints 4", owner="app.double") + "some test code\n", "tests/other.test")
     plan = project.ok("plan")
     for shown in ("double doubles a number", "double 2 gives 4.", "tests/other.test", "adds two", "double 2 prints 4", "app.double"):
@@ -284,7 +284,7 @@ def test_a_mark_is_read_in_any_comment_style(project, comment):
 @pytest.mark.parametrize("between", ["check test_x\n", "#\n"], ids=["code", "bare comment"])
 def test_a_mark_ends_at_the_first_line_that_is_not_a_field(project, between):
     project.init()
-    project.tests(mark(test="test_x", rule="double doubles a number", example="double 2 gives 4.",
+    project.tests(mark(test="test_x", requirement="double doubles a number", example="double 2 gives 4.",
                        source="request: double 2 prints 4") + between + "# owner: app.double\n", "tests/other.test")
     refusal = project.refused("plan")
     assert "test_x" in refusal and "owner" in refusal
@@ -301,7 +301,7 @@ def test_only_a_line_holding_nothing_but_the_mark_word_starts_a_mark(project):
 
 def test_outside_git_marks_are_read_from_every_file_but_those_in_tool_and_dependency_folders(project):
     project.init()
-    fields = dict(rule="double doubles a number", example="double 2 gives 4.", source="request: double 2 prints 4", owner="app.double")
+    fields = dict(requirement="double doubles a number", example="double 2 gives 4.", source="request: double 2 prints 4", owner="app.double")
     project.tests(mark(test="test_seen", **fields), "lib/seen.test")
     hidden = [".git", ".fbk", ".claude", "node_modules", ".venv", "venv", "__pycache__"]
     for folder in hidden:
@@ -313,7 +313,7 @@ def test_outside_git_marks_are_read_from_every_file_but_those_in_tool_and_depend
 def test_in_a_git_repository_marks_are_read_from_files_git_tracks_or_would_track(project):
     subprocess.run(["git", "init", "-q", str(project.root)], check=True)
     project.init()
-    fields = dict(rule="double doubles a number", example="double 2 gives 4.", source="request: double 2 prints 4", owner="app.double")
+    fields = dict(requirement="double doubles a number", example="double 2 gives 4.", source="request: double 2 prints 4", owner="app.double")
     project.tests("ignored/\n", ".gitignore")
     project.tests(mark(test="test_tracked", **fields), "tests/tracked.test")
     subprocess.run(["git", "-C", str(project.root), "add", "tests/tracked.test"], check=True)
@@ -325,7 +325,7 @@ def test_in_a_git_repository_marks_are_read_from_files_git_tracks_or_would_track
 
 def test_test_globs_limit_the_files_read_and_may_name_files_written_after_init(project):
     project.init("--tests", "tests/*.test", "spec/new.test")
-    fields = dict(rule="double doubles a number", example="double 2 gives 4.", source="request: double 2 prints 4", owner="app.double")
+    fields = dict(requirement="double doubles a number", example="double 2 gives 4.", source="request: double 2 prints 4", owner="app.double")
     project.tests(mark(test="test_globbed", **fields), "tests/a.test")
     project.tests(mark(test="test_named", **fields), "spec/new.test")
     project.tests(mark(test="test_elsewhere", **fields), "other/b.test")
@@ -344,7 +344,7 @@ def test_files_that_are_not_text_are_passed_over(project):
 @pytest.mark.parametrize("old, new, named", [
     ("# action: protect\n", "# action: guard\n", ["test_shout", "action"]),
     ("# test: test_double_zero\n", "", [FILE, "test"]),
-    ("# test: test_double_zero\n# rule: double doubles a number\n", "# test: test_double_zero\n", ["test_double_zero", "rule"]),
+    ("# test: test_double_zero\n# requirement: double doubles a number\n", "# test: test_double_zero\n", ["test_double_zero", "requirement"]),
     ("# example: double 0 gives 0.\n", "", ["test_double_zero", "example"]),
     ("# owner: app.shout\n", "", ["test_shout", "owner"]),
     ("# reason: the request changes the greeting\n", "", ["test_greet_says_hi", "reason"]),
@@ -481,19 +481,19 @@ def test_the_printout_shows_which_answer_a_test_comes_from(project):
     assert project.ok("plan") != first
 
 
-def test_the_printout_counts_the_rules_and_the_tests_of_each_kind(project):
+def test_the_printout_counts_the_requirements_and_the_tests_of_each_kind(project):
     project.init()
     common = dict(source="request: Add a `double` command", owner="app.double")
-    marks = [mark(test="test_aa", rule="alpha rule", example="aa", **common),
-             mark(test="test_ab", rule="alpha rule", example="ab", **common),
-             mark(test="test_b", rule="beta rule", example="b", **common),
-             mark(test="test_c", rule="gamma rule", example="c", **common),
-             mark(test="test_da", action="change", rule="delta rule", example="da", was="old", reason="new", **common),
-             mark(test="test_db", action="change", rule="delta rule", example="db", was="old", reason="new", **common),
-             mark(test="test_e", action="remove", rule="epsilon rule", example="e", reason="gone", source=common["source"]),
-             *[mark(test=f"test_kept_{n}", action="protect", rule=f"kept {n}", example=n, owner="app.shout") for n in ("x", "y", "z")]]
+    marks = [mark(test="test_aa", requirement="alpha requirement", example="aa", **common),
+             mark(test="test_ab", requirement="alpha requirement", example="ab", **common),
+             mark(test="test_b", requirement="beta requirement", example="b", **common),
+             mark(test="test_c", requirement="gamma requirement", example="c", **common),
+             mark(test="test_da", action="change", requirement="delta requirement", example="da", was="old", reason="new", **common),
+             mark(test="test_db", action="change", requirement="delta requirement", example="db", was="old", reason="new", **common),
+             mark(test="test_e", action="remove", requirement="epsilon requirement", example="e", reason="gone", source=common["source"]),
+             *[mark(test=f"test_kept_{n}", action="protect", requirement=f"kept {n}", example=n, owner="app.shout") for n in ("x", "y", "z")]]
     project.tests("".join(marks), "tests/count.test")
-    assert {"5", "4", "2", "1", "3"} <= numbers(project.ok("plan"))  # rules, new, to change, to remove, protecting
+    assert {"5", "4", "2", "1", "3"} <= numbers(project.ok("plan"))  # requirements, new, to change, to remove, protecting
 
 
 def test_after_approval_the_printout_lists_the_tests_changed_since(project):
@@ -532,11 +532,11 @@ def test_lock_brief_next_and_finish_refuse_before_any_approval(project, command)
 
 @pytest.mark.parametrize("old, new", [
     (TAIL, DOUBLE_FOUR + TAIL),
-    ("# fbk:planned\n# test: test_double_zero\n# rule: double doubles a number\n# example: double 0 gives 0.\n"
+    ("# fbk:planned\n# test: test_double_zero\n# requirement: double doubles a number\n# example: double 0 gives 0.\n"
      "# source: answer: 1\n# owner: app.double\n", ""),
     ("# test: test_double_zero\n", "# test: test_double_nil\n"),
     ("# action: change\n", "# action: add\n"),
-    ("# test: test_double_zero\n# rule: double doubles a number\n", "# test: test_double_zero\n# rule: double doubles any number\n"),
+    ("# test: test_double_zero\n# requirement: double doubles a number\n", "# test: test_double_zero\n# requirement: double doubles any number\n"),
     ("double 0 gives 0.", "double 0 gives zero."),
     ("# source: answer: 1\n", "# source: request: double 2 prints 4\n"),
     ("# owner: app.greet\n", "# owner: app.hello\n"),
@@ -544,7 +544,7 @@ def test_lock_brief_next_and_finish_refuse_before_any_approval(project, command)
     ("# was: greet prints Hi\n", "# was: greet says Hi\n"),
     ("the request changes the greeting", "the request asks for Hello"),
     ("# source: answer: 1\n", "# source: answer: 1\n# skeleton: true\n"),
-], ids=["added", "dropped", "test", "action", "rule", "example", "source", "owner", "new_owner", "was", "reason", "skeleton"])
+], ids=["added", "dropped", "test", "action", "requirement", "example", "source", "owner", "new_owner", "was", "reason", "skeleton"])
 def test_a_mark_added_dropped_or_changed_after_approval_stops_the_next_step(project, old, new):
     project.approved("implementer")
     project.tests(PLANNED.replace(old, new))
@@ -570,7 +570,7 @@ def test_a_changed_plan_also_stops_the_lock_and_the_brief(project):
 
 @pytest.mark.parametrize("old, new", [
     ("example: greet prints Hello.", "example: greet prints Hello!"),
-    ("# fbk:planned\n# test: test_greet_says_hi\n# action: change\n# rule: greet prints Hello\n# example: greet prints Hello.\n"
+    ("# fbk:planned\n# test: test_greet_says_hi\n# action: change\n# requirement: greet prints Hello\n# example: greet prints Hello.\n"
      "# source: request: The `greet` command now prints Hello\n# owner: app.greet\n# was: greet prints Hi\n"
      "# reason: the request changes the greeting\n", ""),
 ], ids=["changed", "dropped"])
@@ -637,9 +637,9 @@ def test_the_lock_needs_the_suite_to_pass(project):
 ])
 def test_a_locked_test_file_may_lose_text_and_nothing_else(project, name, change):
     project.approved()
-    more = mark(test="test_more", rule="double doubles a number", example="double 5 gives 10.",
+    more = mark(test="test_more", requirement="double doubles a number", example="double 5 gives 10.",
                 source="request: double 2 prints 4", owner="app.double") + "skip check test_more 10 10\n"
-    kept = mark(test="test_kept", action="protect", rule="shout is unchanged", example="shout b gives B.",
+    kept = mark(test="test_kept", action="protect", requirement="shout is unchanged", example="shout b gives B.",
                 owner="app.shout") + 'check test_kept "$(shout b)" B\n'
     project.tests(more, "tests/more_test.sh")
     project.tests(kept, "tests/kept_test.sh")
@@ -667,7 +667,7 @@ def test_with_bodies_by_the_implementer_there_is_no_lock(project):
 
 def test_tasks_group_tests_by_owner_in_the_order_each_owner_first_appears(project):
     project.init(bodies="implementer")
-    common = dict(rule="double doubles a number", source="request: double 2 prints 4")
+    common = dict(requirement="double doubles a number", source="request: double 2 prints 4")
     project.tests("filler\nfiller\n" + mark(test="test_zeta_a", owner="zeta", example="a", **common) + "filler\n"
                   + mark(test="test_alpha_a", owner="alpha", example="b", **common), "tests/a.test")
     project.tests(mark(test="test_alpha_b", owner="alpha", example="c", **common)
@@ -813,7 +813,7 @@ def test_finish_removes_the_tests_marked_for_removal_first_then_labels_every_mar
 @pytest.mark.parametrize("comment", ["// {}", "<!-- {} -->", "    # {}"])
 def test_a_label_keeps_the_files_comment_style(project, comment):
     project.init(bodies="implementer")
-    fields = dict(test="test_x", rule="double doubles a number", example=["double 2 gives 4.", "double 3 gives 6."])
+    fields = dict(test="test_x", requirement="double doubles a number", example=["double 2 gives 4.", "double 3 gives 6."])
     project.tests("before\n" + mark(comment, **fields, source="request: double 2 prints 4", owner="app.double")
                   + "the test\nafter\n", "tests/other.test")
     project.ok("approve", "--reason", "ok")
@@ -872,9 +872,9 @@ def test_a_later_plan_leaves_finished_tests_out_and_a_new_mark_replaces_only_the
     project.without_removed().ok("finish")
     project.init(bodies="implementer")
     assert "double 2 gives 4." not in project.ok("plan")
-    again = mark(test="test_shout", action="change", rule="shout is louder", example="shout a gives A!",
+    again = mark(test="test_shout", action="change", requirement="shout is louder", example="shout a gives A!",
                  source="request: double 2 prints 4", owner="app.shout", was="shout a gives A", reason="a new request")
-    shout = "# fbk:acceptance\n# test: test_shout\n# rule: shout is unchanged\n# example: shout a gives A.\n"
+    shout = "# fbk:acceptance\n# test: test_shout\n# requirement: shout is unchanged\n# example: shout a gives A.\n"
     two = "# fbk:acceptance\n# test: test_double_two\n"  # a label below another test's code, not below its mark
     project.tests(FINISHED.replace(shout, again + shout).replace(two, DOUBLE_FOUR + two))
     project.ok("approve", "--reason", "ok")
@@ -884,8 +884,8 @@ def test_a_later_plan_leaves_finished_tests_out_and_a_new_mark_replaces_only_the
     project.tests(reached(project.test_text(), "test_double_four"))
     project.ok("next", "2", "--review", "tidy")
     project.ok("finish")
-    relabelled = "# fbk:acceptance\n# test: test_shout\n# rule: shout is louder\n# example: shout a gives A!\n"
-    four = ("# fbk:acceptance\n# test: test_double_four\n# rule: double doubles a number\n# example: double 4 gives 8.\n"
+    relabelled = "# fbk:acceptance\n# test: test_shout\n# requirement: shout is louder\n# example: shout a gives A!\n"
+    four = ("# fbk:acceptance\n# test: test_double_four\n# requirement: double doubles a number\n# example: double 4 gives 8.\n"
             'check test_double_four "$(double 4 2>/dev/null)" 8\n')
     assert project.test_text() == FINISHED.replace(shout, relabelled).replace(two, four + two)
 
@@ -903,11 +903,11 @@ def test_abandoning_ends_the_plan_without_checks_and_leaves_the_test_files(proje
 def test_the_retrospective_keeps_the_sessions_text_and_gains_the_session_facts(project):
     project.planned()
     assert "## Summary" in project.retrospective() and "## Log" in project.retrospective()
-    (project.folder / "retrospective.md").write_text(project.retrospective() + "- the operator renamed the rule\n")
+    (project.folder / "retrospective.md").write_text(project.retrospective() + "- the operator renamed the requirement\n")
     project.refused("next", "1")
     project.ok("finish", "--abandon")
     kept, = project.folder.glob("finished-*-retrospective.md")
-    assert "- the operator renamed the rule\n" in kept.read_text() and "## Session facts" in kept.read_text()
+    assert "- the operator renamed the requirement\n" in kept.read_text() and "## Session facts" in kept.read_text()
     project.init()
     assert "the operator renamed" not in project.retrospective()
 

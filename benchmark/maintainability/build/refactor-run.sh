@@ -24,7 +24,7 @@ TESTCMD=".venv/bin/python -m pytest -q"; case ${STACK:-} in go) TESTCMD="go test
 A=$(realpath "${FBK_SOURCE:-$REPO/assets}"); install_fbk "$A" "$A" "$W" > "$L/install.log" 2>&1 || { echo "install failed" >&2; exit 2; }
 mapfile -t PLUGIN < <(fbk_plugin_args)
 SKILL=${SKILL:-fbk-refactor}  # fbk-refactor, or fbk-test-cleanup (test changes only: production changes it would propose are deferred)
-EXTRA="when the test check finds unguarded rules or pinned details, proceed and list them in the report. Start every subagent in the foreground and wait for its result before you go on: this session ends when your turn ends, so nothing may be left running in the background. Work through the commit and then stop."
+EXTRA="when the test check finds unguarded requirements or pinned details, proceed and list them in the report. Start every subagent in the foreground and wait for its result before you go on: this session ends when your turn ends, so nothing may be left running in the background. Work through the commit and then stop."
 [ "$SKILL" = fbk-test-cleanup ] && EXTRA="defer every production change the skill would bring to the operator and list it in the report as a follow-up, and answer a subagent's questions yourself from the project's own evidence. Start every subagent in the foreground and wait for its result before you go on: this session ends when your turn ends, so nothing may be left running in the background. Work through the test-only commit and then stop."
 cat > "$L/prompt.txt" <<P
 /$SKILL $TARGET

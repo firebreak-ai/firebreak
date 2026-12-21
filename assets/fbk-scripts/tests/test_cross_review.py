@@ -196,7 +196,7 @@ def write_raw_config(project, raw):
 
 # fbk:acceptance
 # test: test_not_opted_in_review_is_skipped_without_running_codex
-# rule: A review in a project not opted in through config.json is skipped without running Codex
+# requirement: A review in a project not opted in through config.json is skipped without running Codex
 # example: With no file, an empty file, {}, no enabled field, "enabled": false, "enabled": "true", "enabled": 1 or "enabled": null in .claude/automation/config.json, a review is skipped and Codex does not run.
 @pytest.mark.parametrize("raw", NOT_OPTED_IN.values(), ids=NOT_OPTED_IN.keys())
 def test_not_opted_in_review_is_skipped_without_running_codex(project, raw):
@@ -210,7 +210,7 @@ def test_not_opted_in_review_is_skipped_without_running_codex(project, raw):
 
 # fbk:acceptance
 # test: test_not_opted_in_check_is_skipped_with_no_cause
-# rule: The opt-in check in a project not opted in through config.json is skipped with no cause
+# requirement: The opt-in check in a project not opted in through config.json is skipped with no cause
 # example: With no file, an empty file, {}, no enabled field, "enabled": false, "enabled": "true", "enabled": 1 or "enabled": null in .claude/automation/config.json, --check-opt-in gives skipped with cause null.
 @pytest.mark.parametrize("raw", NOT_OPTED_IN.values(), ids=NOT_OPTED_IN.keys())
 def test_not_opted_in_check_is_skipped_with_no_cause(project, raw):
@@ -247,7 +247,7 @@ MALFORMED = {
 
 # fbk:acceptance
 # test: test_malformed_config_fails_with_a_cause
-# rule: Malformed config.json fails with a cause in both modes
+# requirement: Malformed config.json fails with a cause in both modes
 # example: Invalid JSON {"cross_model_review": {"enabled": [ fails with a cause, in review mode and in opt-in-check mode, with no traceback and no Codex run.
 # example: A top level that is a list or true fails the same way.
 # example: A cross_model_review value that is true, a list, a string, false, 0, [] or "" fails the same way.
@@ -265,7 +265,7 @@ def test_malformed_config_fails_with_a_cause(project, raw, mode):
 
 # fbk:acceptance
 # test: test_an_old_config_yml_is_named_not_ignored
-# rule: An old config.yml on its own is named, not ignored
+# requirement: An old config.yml on its own is named, not ignored
 # example: With only .claude/automation/config.yml present, a review and the opt-in check both fail, with a cause naming config.yml and saying to move its settings to config.json.
 # example: With both config.yml and config.json present, config.json is used and config.yml is ignored.
 def test_an_old_config_yml_is_named_not_ignored(project):

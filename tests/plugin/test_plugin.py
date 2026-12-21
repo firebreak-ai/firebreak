@@ -44,7 +44,7 @@ def version_disagreement(root):
 
 # fbk:acceptance
 # test: test_the_plugin_and_catalog_describe_firebreak
-# rule: The plugin and catalog describe Firebreak
+# requirement: The plugin and catalog describe Firebreak
 # example: assets/.claude-plugin/plugin.json names the plugin firebreak.
 # example: .claude-plugin/marketplace.json is named firebreak-ai, names an owner, and lists exactly one plugin, firebreak, with source ./assets.
 def test_the_plugin_and_catalog_describe_firebreak():
@@ -57,7 +57,7 @@ def test_the_plugin_and_catalog_describe_firebreak():
 
 # fbk:acceptance
 # test: test_the_three_version_numbers_agree
-# rule: The three version numbers agree
+# requirement: The three version numbers agree
 # example: When plugin.json says 0.7.3, pyproject.toml says 0.7.3 and the top numbered changelog heading is ## [0.7.3], they agree.
 # example: A heading without a number, ## [Unreleased], above ## [0.7.3] is skipped, so 0.7.3 is the number compared.
 # example: When plugin.json says 0.7.2 and the other two say 0.7.3, the check fails naming plugin.json, 0.7.2 and 0.7.3.
@@ -88,7 +88,7 @@ def test_the_three_version_numbers_agree(tmp_path):
 
 # fbk:acceptance
 # test: test_every_plugin_root_path_a_skill_names_exists
-# rule: Every relative path a skill names, resolved against the skill's folder, exists
+# requirement: Every relative path a skill names, resolved against the skill's folder, exists
 # example: fbk-build names ../../fbk-scripts/fbk.py and ../../fbk-docs/build/plan.md; resolved against assets/skills/fbk-build/, both exist.
 # example: A skill naming ../../fbk-docs/missing.md fails, naming the skill and the path.
 def test_every_plugin_root_path_a_skill_names_exists(tmp_path):
@@ -105,7 +105,7 @@ def test_every_plugin_root_path_a_skill_names_exists(tmp_path):
 
 # fbk:acceptance
 # test: test_no_skill_or_doc_uses_the_old_lookups
-# rule: No skill's text uses Claude Code-only lookups
+# requirement: No skill's text uses Claude Code-only lookups
 # example: No skill's text outside its allowed-tools line contains ${CLAUDE_PLUGIN_ROOT} or $ARGUMENTS.
 # example: No file under assets/skills/ or assets/fbk-docs/ contains firebreak_dir or .claude/fbk-.
 # example: fbk-build's allowed-tools line, which contains ${CLAUDE_PLUGIN_ROOT}, is allowed.
@@ -128,7 +128,7 @@ def test_no_skill_or_doc_uses_the_old_lookups():
 
 # fbk:acceptance
 # test: test_the_cross_model_review_opt_in_command_runs_from_the_plugin_folder
-# rule: The cross-model review opt-in command runs from a project elsewhere
+# requirement: The cross-model review opt-in command runs from a project elsewhere
 # example: The --check-opt-in command taken from the fbk-cross-model-review skill, its path resolved against the skill's folder, run with plain python3 in an empty project outside the plugin, gives status skipped.
 def test_the_cross_model_review_opt_in_command_runs_from_the_plugin_folder(tmp_path):
     skill_folder = PLUGIN / "skills/fbk-cross-model-review"
@@ -146,7 +146,7 @@ def test_the_cross_model_review_opt_in_command_runs_from_the_plugin_folder(tmp_p
 
 # fbk:acceptance
 # test: test_each_skill_grants_itself_the_plugin_access_it_needs
-# rule: Each skill that uses Firebreak's files grants itself read access to the plugin folder and runs of the scripts it uses, and nothing more
+# requirement: Each skill that uses Firebreak's files grants itself read access to the plugin folder and runs of the scripts it uses, and nothing more
 # example: fbk-build allows Read(/${CLAUDE_PLUGIN_ROOT}/**) and Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/fbk.py *).
 # example: fbk-refactor and fbk-test-cleanup allow the Read rule and Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/run-kit.py *).
 # example: fbk-cross-model-review allows the Read rule and Bash(python3 ${CLAUDE_PLUGIN_ROOT}/fbk-scripts/cross_review.py *).

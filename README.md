@@ -92,7 +92,7 @@ A list entry looks like this:
 
 Each entry becomes a test, and the build takes them one at a time:
 
-<p align="center"><img src="docs/images/build-loop.svg" alt="Four tests for an insurance policy, one per behavior, start out skipped. For each in turn, Firebreak removes its skip and sees it fail, makes it pass, refactors the code that step touched, and closes the step when the whole suite and the linter pass. Beneath the tests, a picture of the code grows as each test passes and gets simpler at each refactor. When all four pass, a fresh agent refactors the whole change and merges a rule that had been written in two places." width="760"></p>
+<p align="center"><img src="docs/images/build-loop.svg" alt="Four tests for an insurance policy, one per behavior, start out skipped. For each in turn, Firebreak removes its skip and sees it fail, makes it pass, refactors the code that step touched, and closes the step when the whole suite and the linter pass. Beneath the tests, a picture of the code grows as each test passes and gets simpler at each refactor. When all four pass, a fresh agent refactors the whole change and merges a requirement that had been written in two places." width="760"></p>
 
 [Building a change](docs/guide/build-a-change.md) walks through every step in more depth: the interview, the list, the build loop, changing the plan mid-build, and the retrospective Firebreak keeps.
 
@@ -108,11 +108,11 @@ I often run into a problem that requires an experiment. I usually just ask the a
 
 ### Behavioral acceptance tests
 
-A behavioral acceptance test is a test that works as an oracle of correctness: it says whether the program does what it is supposed to do, without caring how the code does it. Each one checks one behavior, using examples of its rule, through the code's real entry point, the same way the rest of the program or a user would call it. The list entry above becomes one of these: a single test that checks all three refunds.
+A behavioral acceptance test is a test that works as an oracle of correctness: it says whether the program does what it is supposed to do, without caring how the code does it. Each one checks one behavior, using examples of its requirement, through the code's real entry point, the same way the rest of the program or a user would call it. The list entry above becomes one of these: a single test that checks all three refunds.
 
 A good one passes for any correct implementation and fails for a plausible wrong one. That is what makes refactoring safe: the code underneath can be restructured as much as it needs, and the tests only fail when the behavior actually deviates from your intent. Tests that check *how* the code is written - which internal function got called, the exact wording of a message nothing depends on - do the opposite. They break on every correct rewrite, and the usual response is to edit the test until it passes, at which point it proves nothing.
 
-Firebreak works to keep the tests in the first group. Details you have no preference about are left untested, so the tests don't lock in arbitrary choices. When a build finishes, each test keeps a label with its rule and examples, so the suite reads as a plain description of what the program does - documentation that can't go stale, because it runs. `/fbk-refactor` and `/fbk-test-cleanup` check an existing suite against deliberately broken versions and correct rewrites of the code, to find tests that miss real mistakes or that pin the implementation.
+Firebreak works to keep the tests in the first group. Details you have no preference about are left untested, so the tests don't lock in arbitrary choices. When a build finishes, each test keeps a label with its requirement and examples, so the suite reads as a plain description of what the program does - documentation that can't go stale, because it runs. `/fbk-refactor` and `/fbk-test-cleanup` check an existing suite against deliberately broken versions and correct rewrites of the code, to find tests that miss real mistakes or that pin the implementation.
 
 Behavioral acceptance tests only validate behavior. Security, performance, scalability, etc are all different forms of tests, and each needs its own checks; Firebreak doesn't replace any of them. Behavioral acceptance tests answer one question: does the code do what it is supposed to do? In the future I plan to experiment with test-creation skills for other test domains; my priority right now is making the code behaviorally correct and safe to change.
 

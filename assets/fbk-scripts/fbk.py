@@ -1,7 +1,7 @@
 """fbk.py: the test files are the plan, in any language.
 
 A change is planned as tests that each carry a plan mark: a block of comment lines above the test, starting
-`fbk:planned`, that states the rule, its examples and where they come from. This tool finds those marks as text,
+`fbk:planned`, that states the requirement, its examples and where they come from. This tool finds those marks as text,
 so it works with any language and test framework. It keeps the record of the plan (request, answers, approval,
 steps), prints the plan the operator approves, refuses to go on when approved marks or locked test files change,
 and runs the project's own suite and lint commands before a step is closed.
@@ -33,8 +33,8 @@ STATE_DIR = ".fbk/build"
 OLD_STATE_DIR = ".fbk/testplan"  # the folder before 0.7.2; read until a later release drops it
 ACTIONS = ("add", "change", "remove", "protect")
 STEPPED = ("add", "change")  # held back until the implementer reaches them
-FIELDS = ("test", "action", "rule", "example", "source", "owner", "new_owner", "was", "reason", "skeleton")
-KEPT = ("test", "rule", "example")  # the fields the lasting label keeps
+FIELDS = ("test", "action", "requirement", "example", "source", "owner", "new_owner", "was", "reason", "skeleton")
+KEPT = ("test", "requirement", "example")  # the fields the lasting label keeps
 SKIPPED_DIRS = {".git", ".fbk", ".claude", "node_modules", ".venv", "venv", "__pycache__"}
 MARK = re.compile(r"^\W*fbk:(planned|acceptance)\W*$")
 FIELD = re.compile(r"^\W*(%s)\s*:\s*(.*?)\s*(?:\*/|-->)?\s*$" % "|".join(FIELDS))
@@ -125,7 +125,7 @@ def read_blocks(text):
         while at < len(lines) and (field := FIELD.match(lines[at])):
             name, value = field.groups()
             if name == "example" and block["fields"].get(name):
-                value = block["fields"][name] + "\n" + value  # a rule shown by several cases: one `example` line each
+                value = block["fields"][name] + "\n" + value  # a requirement shown by several cases: one `example` line each
             block["fields"][name] = value
             block["field_lines"][at] = field.group(1)
             at += 1
@@ -169,7 +169,7 @@ def needed_fields(entry):
     """Each field this entry needs, with what to tell the session when it is missing."""
     action = entry["action"]
     yield "test", "needs `test`: the test's name as the test runner reports it"
-    yield "rule", "needs `rule`: the rule this test belongs to, in plain words"
+    yield "requirement", "needs `requirement`: the requirement this test checks, in plain words"
     yield "example", "needs `example`: an example in plain words with its concrete values, one line for each case"
     if action != "remove":
         yield "owner", "needs `owner`: the function or module the test goes through"
@@ -324,7 +324,7 @@ def require_lock(root, state, entries):
     if changed:
         raise Refused(
             "Locked test files changed beyond removing a skip: " + ", ".join(changed) + ". Restore them (for example "
-            "with `git checkout`) and remove only the skip of the test now in turn. "
+            "with `git checkout`) and remove only the skip of the test you are working on now. "
             "A test that contradicts the request is reported to the lead, not edited."
         )
 
@@ -373,19 +373,19 @@ def cmd_park(root, args):
 def render(state, entries):
     lines = ["# The plan", ""]
     count = lambda action: sum(e["action"] == action for e in entries)
-    rules = list(dict.fromkeys(e.get("rule", "(no rule)") for e in entries if e["action"] != "protect"))
-    lines.append(f"{len(rules)} rules; {count('add')} new tests, {count('change')} existing tests to change, "
+    requirements = list(dict.fromkeys(e.get("requirement", "(no requirement)") for e in entries if e["action"] != "protect"))
+    lines.append(f"{len(requirements)} requirements; {count('add')} new tests, {count('change')} existing tests to change, "
                  f"{count('remove')} to remove, {count('protect')} protecting existing behaviour.")
-    for rule in rules:
-        lines += ["", f"## {rule}"]
-        for entry in (e for e in entries if e.get("rule", "(no rule)") == rule and e["action"] != "protect"):
+    for requirement in requirements:
+        lines += ["", f"## {requirement}"]
+        for entry in (e for e in entries if e.get("requirement", "(no requirement)") == requirement and e["action"] != "protect"):
             lines += render_entry(state, entry)
     protect = [e for e in entries if e["action"] == "protect"]
     if protect:
         lines += ["", "## Protecting existing behaviour", "",
                   "These tests guard behaviour that already works and that this change puts at risk."]
         for entry in protect:
-            lines += [*labelled_cases(entry.get("rule", ""), entry),
+            lines += [*labelled_cases(entry.get("requirement", ""), entry),
                       f"  - Goes through: `{entry.get('owner', '?')}`", f"  - Test: `{entry['id']}`"]
     lines += ["", "## Your answers"]
     lines += [f"{n}. {a['question']} — **{a['answer']}**" for n, a in enumerate(state["answers"], 1)] or ["None asked."]
@@ -477,12 +477,12 @@ def cmd_approve(root, args):
 
 
 def require_reached_unchanged(state, entries):
-    """An amendment mid-build leaves alone every test that has already had its turn."""
+    """An amendment mid-build leaves alone every test the build has already reached."""
     changes = changes_since_approval(state, entries)
     touched = [i for i in state["on"] if i in changes["Changed"] or i in changes["Dropped"]]
     if touched:
-        raise Refused("These tests have already had their turn, so their marks stay as approved: " + ", ".join(touched)
-                      + ". Restore them; an amendment adds tests or changes tests not yet reached.")
+        raise Refused("The build has already reached these tests, so their marks stay as approved: " + ", ".join(touched)
+                      + ". Restore them; an amendment adds tests or changes tests the build has not reached yet.")
 
 
 def cmd_lock(root, args):
@@ -520,18 +520,18 @@ def cmd_brief(root, args):
     owners = {}
     for entry in entries:
         if entry["action"] != "remove":
-            owners.setdefault(entry["owner"], []).append(entry.get("rule", ""))
+            owners.setdefault(entry["owner"], []).append(entry.get("requirement", ""))
     print(f"# Task {task['number']}: {task['owner']}\n")
     print(f"Check command: `{shlex.join(state['check'])}`")
     if state.get("lint"):
         print(f"Lint command: `{shlex.join(state['lint'])}` ({sum(state['lint_start'].values())} findings when the plan started)")
-    print(f"Test bodies: {'written and locked; remove a skip when the test is in turn, and change nothing else' if state['bodies'] == 'author' else 'you write each one when its turn comes'}\n")
+    print(f"Test bodies: {'written and locked; when you reach a test, remove its skip and leave the rest of the test file as it is' if state['bodies'] == 'author' else 'you write each one when you reach it'}\n")
     print("## Tests, in order")
     for test in task["tests"]:
-        print(f"- `{test['id']}`\n  - Rule: {test['rule']}\n" + "\n".join(f"  - Example: {case}" for case in examples(test)))
+        print(f"- `{test['id']}`\n  - Requirement: {test['requirement']}\n" + "\n".join(f"  - Example: {case}" for case in examples(test)))
     print("\n## Who owns what in this change")
-    for owner, rules in owners.items():
-        print(f"- `{owner}`: {'; '.join(dict.fromkeys(rules))}")
+    for owner, requirements in owners.items():
+        print(f"- `{owner}`: {'; '.join(dict.fromkeys(requirements))}")
     print(f"\nGet the first test with `fbk.py next {task['number']}`.")
 
 
@@ -554,18 +554,18 @@ def cmd_next(root, args):
     reviewed = {s["id"] for s in state["steps"]}
     open_step = next((t for t in task["tests"] if t["id"] in on and t["id"] not in reviewed), None)
     upcoming = next((t for t in task["tests"] if t["id"] not in on), None)
-    when = "before the next test's turn" if upcoming else "before the task ends"
+    when = "before you move to the next test" if upcoming else "before the task ends"
     if open_step:
         close_step(root, state, task, open_step, args.review, when)
     else:
         require_green(root, state, when)
     if upcoming is None:
         save(root, state)
-        print(f"Task {task['number']} is complete: every test has had its turn and the whole suite passes.")
+        print(f"Task {task['number']} is complete: every test in it is done and the whole suite passes.")
         return
     state["on"].append(upcoming["id"])
     save(root, state)
-    print(f"Next test: `{upcoming['id']}`\n  Rule: {upcoming['rule']}\n" + "\n".join(f"  Example: {case}" for case in examples(upcoming)))
+    print(f"Next test: `{upcoming['id']}`\n  Requirement: {upcoming['requirement']}\n" + "\n".join(f"  Example: {case}" for case in examples(upcoming)))
     if state["bodies"] == "implementer":
         print("  Remove its skip, write its body, see it fail for the right reason, then make it pass.")
     else:
@@ -589,12 +589,12 @@ def cmd_status(root, args):
 
 
 def require_complete(root, state, entries):
-    """Every stepped test has had its turn and its review, and the tests marked for removal are gone."""
+    """The build has reached and reviewed every stepped test, and the tests marked for removal are gone."""
     stepped = [e["id"] for e in entries if e["action"] in STEPPED]
     done = {s["id"] for s in state["steps"]}
     missing = [i for i in stepped if i not in state["on"] or i not in done]
     if missing:
-        raise Refused("These tests have not had their turn and their review: " + ", ".join(missing))
+        raise Refused("The build has not reached and reviewed these tests yet: " + ", ".join(missing))
     removed = [e["id"] for e in entries if e["action"] == "remove"]
     if removed:
         if not state.get("removing"):
@@ -628,7 +628,7 @@ def cmd_finish(root, args):
     (root / STATE_DIR / "request.md").unlink()  # the finished record now holds the request; nothing of this plan is left for the next
     shutil.rmtree(root / STATE_DIR / "locked", ignore_errors=True)
     print("Abandoned: tests still carrying a planned mark will join the next plan unless the mark is removed." if args.abandon
-          else "Finished: every planned test has had its turn, the suite passes, and each plan mark is now an `fbk:acceptance` label.")
+          else "Finished: the build has reached every planned test, the suite passes, and each plan mark is now an `fbk:acceptance` label.")
 
 
 def use_folder_from_before_0_7_2(root):

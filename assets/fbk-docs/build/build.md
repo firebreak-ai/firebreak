@@ -8,7 +8,7 @@ Launch one subagent to write the bodies. Give it `test-author.md` beside this fi
 
 Then launch a fresh subagent to review them, with `test-review.md` beside this file and the same two inputs. There is one review pass: have the author correct what the reviewer reports, then run `fbk.py lock`.
 
-A report that the plan itself is wrong, from the author, the reviewer or an implementer, goes to the operator, since the plan is what the operator approved. A changed plan needs `fbk.py plan`, which lists what changed since the last approval, and `approve` again. Tests that have already had their turn keep their marks; added and changed tests get bodies, a review and a new lock as above.
+A report that the plan itself is wrong, from the author, the reviewer or an implementer, goes to the operator, since the plan is what the operator approved. A changed plan needs `fbk.py plan`, which lists what changed since the last approval, and `approve` again. Tests the build has already reached keep their marks; added and changed tests get bodies, a review and a new lock as above.
 
 ## Tasks
 
@@ -20,7 +20,7 @@ An implementer that reports a test contradicting the request has stopped on purp
 
 ## Final refactor
 
-When every task is complete, launch one subagent with `../refactor.md` to review all the production code this change touched, as `git diff` names it. Its particular job is what no single task could see: the same knowledge written in two owners. Tell it the lint command when the plan has one: `fbk.py finish` refuses while the code has more lint findings than the plan started with.
+When every task is complete, launch one subagent with `../refactor.md` to review all the production code this change touched, as `git diff` names it. It looks for what no single task could show: the same knowledge written in two places. Tell it the lint command when the plan has one: `fbk.py finish` refuses while the code has more lint findings than the plan started with.
 
 ## Finish
 
