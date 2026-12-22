@@ -19,6 +19,7 @@
 
 ### Fixed
 
+- **Subagents start without the main conversation on Codex.** Codex passes the parent conversation to a subagent unless told otherwise, so the subagents that write the scoring kit and the tests could see work they are meant not to see. The build, refactor and test cleanup guides now ask for a fresh subagent that has seen none of the conversation.
 - **The build workflow's lint check sees findings a linter prints to standard error,** as `cargo clippy` does. It read only standard output, so for such a linter it counted no findings and never refused a step.
 - **The planning guide gives the end-to-end first test's mark as the tool reads it,** `skeleton: true`. It said `skeleton=True`, which the tool ignores, so that test was not built first.
 

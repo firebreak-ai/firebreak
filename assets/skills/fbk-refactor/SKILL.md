@@ -34,7 +34,7 @@ When any wrong version escapes or any test fails a correct rewrite, stop and sho
 
 ## 4. Refactor
 
-Start one subagent per folder of the target, or one for a small target, never two on the same file. Give each, as its prompt, the text of `refactor.md` followed by: the requirements; the files it owns, and that it may create files only inside the target's folders; the test command; and any details the tests pin from step 3. It edits production code in the working tree.
+Start one fresh subagent, one that has seen none of this conversation, per folder of the target, or one for a small target, never two on the same file. Give each, as its prompt, the text of `refactor.md` followed by: the requirements; the files it owns, and that it may create files only inside the target's folders; the test command; and any details the tests pin from step 3. It edits production code in the working tree.
 
 ## 5. Check the result
 

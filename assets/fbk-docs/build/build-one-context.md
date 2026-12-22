@@ -10,7 +10,7 @@ Read `steps.md` and `steps-own-tests.md` beside this file, and `../refactor.md`.
 
 When every task is complete, all the production code this change touched, as `git diff` names it, is reviewed against `../refactor.md`. The review looks for what no single task could show: the same knowledge written in two places, and new functions that handle more than one requirement.
 
-`fbk.py status` says who does it. When it says this session, do the review yourself. When it says a fresh subagent, launch one subagent that has seen none of this work: give it `../refactor.md`, the diff's file list, the command that runs the suite and the lint command, and have it make the changes. A reader who did not write the code sees its shape as the next maintainer will. `fbk.py finish` refuses while the code has more lint findings than the plan started with.
+`fbk.py status` says who does it. When it says this session, do the review yourself. When it says a fresh subagent, launch a fresh subagent, one that has seen none of this conversation: give it `../refactor.md`, the diff's file list, the command that runs the suite and the lint command, and have it make the changes. A reader who did not write the code sees its shape as the next maintainer will. `fbk.py finish` refuses while the code has more lint findings than the plan started with.
 
 ## Finish
 

@@ -1,4 +1,4 @@
-Build the approved plan. The lead coordinates: each piece of work below runs in its own subagent, one at a time, and the lead's part is launching them, reading what they return, and running `fbk.py`. Ask each subagent to return, with its result, any errors, retries or instructions it found unclear, for the retrospective.
+Build the approved plan. The lead coordinates: each piece of work below runs in its own fresh subagent, one that has seen none of this conversation, one at a time, and the lead's part is launching them, reading what they return, and running `fbk.py`. Ask each subagent to return, with its result, any errors, retries or instructions it found unclear, for the retrospective.
 
 `fbk.py status` shows who writes the test bodies. When it is the implementer, start at "Tasks".
 

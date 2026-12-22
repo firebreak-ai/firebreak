@@ -12,7 +12,7 @@ Record each requirement with its evidence and list each open detail. Ask the ope
 
 ## Build the kit and measure the tests
 
-Start a subagent with `kit-writer.md` as its prompt, giving it the requirements, the target's production files and a kit folder in the session's scratch directory, outside the repository, where no subagent working in the repository comes across it. Its result lists each kit file as a wrong version or a correct rewrite, and the details the requirements leave unsettled. Settle each unsettled detail from evidence as above, rewording the requirement or listing the detail as open.
+Start a fresh subagent, one that has seen none of this conversation, with `kit-writer.md` as its prompt, giving it the requirements, the target's production files and a kit folder in the session's scratch directory, outside the repository, where no subagent working in the repository comes across it. Its result lists each kit file as a wrong version or a correct rewrite, and the details the requirements leave unsettled. Settle each unsettled detail from evidence as above, rewording the requirement or listing the detail as open.
 
 Read each wrong version against its requirement. When the requirement's words do not settle that the change is wrong, such as a missing value or a capitalization the requirement does not mention, settle the detail from evidence as above: reword the requirement when evidence makes it one, otherwise list it as open and drop the kit file.
 
