@@ -132,6 +132,10 @@ Prompting with no method is faster and cheaper, but it is highly dependent on th
 
 My evaluations do not measure a short prompt typed by a person. The closest thing they measure is a model handed a complete written specification and no method, described below: fast, cheap, correct, and the most tangled code of any approach.
 
+## Architecture utility
+
+[Scan Python and GDScript dependencies or compare two Git revisions](assets/fbk-docs/architecture.md) with the standalone architecture analyzer. It reports cycles, forbidden dependencies and the files a change could affect.
+
 ## Standalone skills
 
 These run on their own, outside a build, each as its own piece of work.
