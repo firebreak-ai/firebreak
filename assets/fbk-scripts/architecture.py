@@ -11,6 +11,8 @@ import tokenize
 from fnmatch import fnmatchcase
 from pathlib import Path
 
+from architecture_relations import CAPABILITIES, python_from_module, relationships
+
 
 def python_refs(path, data, sources):
     for node in ast.walk(ast.parse(data)):
@@ -18,8 +20,7 @@ def python_refs(path, data, sources):
             for alias in node.names:
                 yield node.lineno, "import", alias.name.replace(".", "/")
         elif isinstance(node, ast.ImportFrom):
-            parent = path.split("/")[: -node.level] if node.level else []
-            module = "/".join(parent + (node.module or "").split(".")).strip("/")
+            module = python_from_module(path, node)
             for alias in node.names:
                 child = f"{module}/{alias.name}".strip("/")
                 yield node.lineno, "from", child if resolve(child, sources) else module
@@ -173,10 +174,11 @@ def references(path, data, sources):
 
 def basis(rules, issues):
     return {
-        "schema": 1,
-        "tool": 1,
+        "schema": 2,
+        "tool": 2,
         "runtime": list(sys.version_info[:3]),
-        "adapters": {"python": "ast-1", "gdscript": "literal-load-1"},
+        "adapters": {"python": "ast-2", "gdscript": "static-2"},
+        "capabilities": CAPABILITIES,
         "rules": {"version": 1, "forbid": rules},
         "coverage": sorted(
             {(d["file"], d["reason"], d.get("reference") or "") for d in issues}
@@ -191,8 +193,12 @@ def analyze(sources):
         found, gaps = references(path, data, sources)
         edges.extend(found)
         issues.extend(gaps)
-
+    extra, records = relationships(
+        sources, lambda path, name: project_import(path, name, sources), issues
+    )
+    edges.extend(extra)
     return {
+        "relationships": records,
         "files": sorted(sources),
         "basis": basis(rules, issues),
         "issues": issues,
@@ -276,6 +282,39 @@ def change_status(key, old, new, before, after):
     return "resolved" if key in old else "introduced"
 
 
+def relationship_index(report):
+    groups = {}
+    for item in report["relationships"]:
+        declarations = tuple(
+            (step["target"], step["owner"], step["member"]) for step in item["steps"]
+        )
+        key = (item["file"], item["chain"], item["kind"], declarations)
+        groups.setdefault(key, []).append(item)
+    return groups
+
+
+def relationship_changes(before, after):
+    old, new = relationship_index(before), relationship_index(after)
+    for current, other, missing, status in (
+        (old, new, after, "removed"),
+        (new, old, before, "added"),
+    ):
+        failed = {d["file"] for d in missing["issues"] if d["reason"] == "parse"}
+        for key, items in sorted(current.items()):
+            for item in items[len(other.get(key, ())) :]:
+                affected = item["file"] in failed or any(
+                    s["target"] in failed for s in item["steps"]
+                )
+                yield {**item, "status": "no longer assessable" if affected else status}
+
+
+def describe_access(item):
+    owner = (
+        f" → `{item['target']}:{item['declaration_line']}`" if "target" in item else ""
+    )
+    return f"{item['kind']} `{item['chain']}` at `{item['file']}:{item['line']}` ({item['resolution']}){owner}"
+
+
 def compare(before, after):
     old, new = index_findings(before), index_findings(after)
     changes = []
@@ -289,6 +328,7 @@ def compare(before, after):
         "after": after,
         "changes": changes,
         "basis_changes": changed,
+        "relationship_changes": list(relationship_changes(before, after)),
     }
 
 
@@ -319,6 +359,24 @@ def markdown(report):
         lines.append(f"- **{finding['rule']}** {status}".rstrip())
         for edge in finding["path"]:
             lines.append(f"  - `{edge['from']}:{edge['line']}` → `{edge['to']}`")
+    if "relationship_changes" in report:
+        lines.extend(["", "## Relationship changes", ""])
+        lines.extend(
+            f"- {item['status']} {describe_access(item)}"
+            for item in report["relationship_changes"]
+        )
+        if not report["relationship_changes"]:
+            lines.append("No member access changes.")
+    else:
+        lines.extend(["", "## Member access", ""])
+        lines.extend(f"- {describe_access(item)}" for item in report["relationships"])
+
+    lines.extend(["", "## Static analysis coverage", ""])
+    for language, caps in report.get("after", report)["basis"]["capabilities"].items():
+        lines.append(
+            f"- **{language}** supports {', '.join(caps['supported'])}. Unavailable — {', '.join(caps['unavailable'])}."
+        )
+
     return "\n".join(lines)
 
 
