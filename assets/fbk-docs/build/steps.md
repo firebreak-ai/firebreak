@@ -2,7 +2,7 @@ Build a task's behaviour one test at a time. `fbk.py brief <task>` lists the tas
 
 `fbk.py next <task>` names the task's next test. Remove that test's skip, then for each test:
 
-1. Make it pass with the smallest change that keeps every other test passing. A hard-coded value or a narrow condition is fine until a later test needs more. A test that passes as soon as its skip is removed needs no code.
+1. Make it pass with the smallest change that keeps every other test passing. Apply [the type guidance](../refactor.md#make-responsibilities-visible-through-types) as you write the first implementation. A hard-coded value or a narrow condition is fine until a later test needs more. A test that passes as soon as its skip is removed needs no code.
 2. Review the code this step touched against the refactor guide, and make each change it calls for, one at a time.
 3. Run `fbk.py next <task> --review "<each unit you reviewed, the split you tried or why its code belongs together, and what you changed>"`. This command is the check for the step: it runs the whole suite and the linter, shows what failed, and only then records the step and names the next test. Run a single test yourself while working on it; leave the wider runs to this command.
 
