@@ -23,13 +23,7 @@ Judge the code against the four rules of simple design, in priority order:
 
 Linters and other automated code checks are evidence for this review, not a replacement for it.
 
-## Make responsibilities visible through types
-
-Where the language supports it, declare the types of parameters, results, stored state and dependencies when you first introduce them. Choose types that show what the code needs from its collaborators and preserve the full range of valid inputs. Let the language infer local types when their meaning is clear.
-
-Use the words of the requirements to name types. Reuse an existing type when it expresses the same concept. Introduce a well-defined type when it distinguishes values that are easy to confuse, makes invalid combinations harder to express or gives a shared rule one home.
-
-During review, ask which decisions each type leaves to its callers. If several callers unpack the same fields or repeat the same conversion, consider moving that decision to the unit that owns it. For example, a display that needs seconds remaining should be able to ask for that value without knowing how a timer is stored.
+Apply [Domain Concepts and Responsibilities](domain-concepts.md) when reviewing how units share data and decisions.
 
 ## What each unit does
 
