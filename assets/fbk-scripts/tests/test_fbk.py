@@ -208,6 +208,8 @@ class Project:
 
     def init(self, *options, bodies=None):
         args = ["init", "--request", str(self.root / "request.md"), "--check", CHECK, *options]
+        if bodies == "author":
+            args.extend(["--session", "agents"])
         self.ok(*args, *(["--bodies", bodies] if bodies else []))
         return self
 
@@ -429,8 +431,9 @@ def status_after_init(project, *options):
 
 
 @pytest.mark.parametrize("given, defaults", [
-    ([], ["--session", "agents", "--bodies", "author", "--tidy", "agent"]),
-    (["--session", "one"], ["--session", "one", "--bodies", "implementer", "--tidy", "self"]),
+    ([], ["--session", "one", "--bodies", "implementer", "--tidy", "agent"]),
+    (["--session", "agents"], ["--session", "agents", "--bodies", "author", "--tidy", "agent"]),
+    (["--session", "one"], ["--session", "one", "--bodies", "implementer", "--tidy", "agent"]),
 ])
 def test_who_does_what_by_default(project, given, defaults):
     assert status_after_init(project, *given) == status_after_init(project, *defaults)
@@ -440,7 +443,7 @@ def test_who_does_what_by_default(project, given, defaults):
     (["--session", "agents", "--bodies", "implementer", "--tidy", "agent"], ["--session", "one", "--tidy", "agent"]),
     (["--session", "one", "--tidy", "self"], ["--session", "one", "--tidy", "agent"]),
     (["--session", "agents", "--tidy", "self"], ["--session", "agents", "--tidy", "agent"]),
-    (["--bodies", "author"], ["--bodies", "implementer"]),
+    (["--session", "agents", "--bodies", "author"], ["--session", "agents", "--bodies", "implementer"]),
 ], ids=["work", "refactor-one-session", "refactor-agents", "bodies"])
 def test_status_shows_who_does_the_work_the_final_refactor_and_the_bodies(project, one, other):
     assert status_after_init(project, *one) != status_after_init(project, *other)
@@ -735,20 +738,18 @@ def test_a_step_closes_only_with_a_review(project, review):
     project.ok("next", "1", "--review", "one line changed")
 
 
-def test_a_step_closes_only_when_the_whole_suite_passes_and_shows_what_failed(project):
+def test_closing_a_step_leaves_focused_testing_to_the_implementer(project):
     project.approved("implementer")
     project.ok("next", "1")
     project.app(HELLO.replace(*BROKEN_SHOUT))  # greet is done, shout breaks
     project.tests(reached(BODIES, "test_greet_says_hi"))
-    assert "FAIL test_shout" in project.refused("next", "1", "--review", "tidy")
-    project.app(HELLO)
     project.ok("next", "1", "--review", "tidy")
 
 
-def test_next_refuses_a_failing_suite_even_with_no_step_open(project):
+def test_opening_a_step_does_not_run_the_full_suite(project):
     project.approved("implementer")
     project.app(APP.replace(*BROKEN_SHOUT))
-    project.refused("next", "2")
+    project.ok("next", "2")
 
 
 @pytest.mark.parametrize("lint", [LINT, LINT_ON_STDERR], ids=["stdout", "stderr"])
@@ -848,11 +849,9 @@ def test_finish_refuses_more_lint_findings_than_at_the_start(project):
     project.ok("finish")
 
 
-def test_finish_refuses_a_failing_suite(project):
+def test_finish_does_not_repeat_the_full_suite(project):
     project.built().without_removed()
     project.app(DOUBLE.replace(*BROKEN_SHOUT))
-    project.refused("finish")
-    project.app(DOUBLE)
     project.ok("finish")
 
 

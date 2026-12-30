@@ -4,7 +4,7 @@ A change is planned as tests that each carry a plan mark: a block of comment lin
 `fbk:planned`, that states the requirement, its examples and where they come from. This tool finds those marks as text,
 so it works with any language and test framework. It keeps the record of the plan (request, answers, approval,
 steps), prints the plan the operator approves, refuses to go on when approved marks or locked test files change,
-and runs the project's own suite and lint commands before a step is closed.
+and checks the suite at approval and lint findings at step closure and finish.
 
 It does not read test code and does not switch tests on or off. The session holds a planned test back with the
 test framework's own way of skipping, and removes the skip when this tool names the test as next.
@@ -345,7 +345,7 @@ def cmd_init(root, args):
         retrospective_path(root).write_text(RETROSPECTIVE)
     state = {
         "bodies": "implementer" if args.session == "one" else (args.bodies or "author"), "session": args.session,
-        "tidy": args.tidy or ("self" if args.session == "one" else "agent"),
+        "tidy": args.tidy,
         "tests": args.tests, "check": shlex.split(args.check),
         "answers": [], "parked": [], "on": [], "steps": [], "started": now(),
     }
@@ -535,11 +535,10 @@ def cmd_brief(root, args):
     print(f"\nGet the first test with `fbk.py next {task['number']}`.")
 
 
-def close_step(root, state, task, open_step, review, when):
+def close_step(root, state, task, open_step, review):
     if not (review and review.strip()):
         raise Refused(f"Finish the step for `{open_step['id']}` first: tidy the code it touched, then pass "
                       "`--review \"<what you reviewed and what you changed, or why nothing needed changing>\"`.")
-    require_green(root, state, when)
     require_no_new_findings(root, state)
     state["steps"].append({"id": open_step["id"], "task": task["number"], "review": review, "at": now()})
 
@@ -554,14 +553,11 @@ def cmd_next(root, args):
     reviewed = {s["id"] for s in state["steps"]}
     open_step = next((t for t in task["tests"] if t["id"] in on and t["id"] not in reviewed), None)
     upcoming = next((t for t in task["tests"] if t["id"] not in on), None)
-    when = "before you move to the next test" if upcoming else "before the task ends"
     if open_step:
-        close_step(root, state, task, open_step, args.review, when)
-    else:
-        require_green(root, state, when)
+        close_step(root, state, task, open_step, args.review)
     if upcoming is None:
         save(root, state)
-        print(f"Task {task['number']} is complete: every test in it is done and the whole suite passes.")
+        print(f"Task {task['number']} is complete: every test in it is done.")
         return
     state["on"].append(upcoming["id"])
     save(root, state)
@@ -617,7 +613,6 @@ def cmd_finish(root, args):
         require_complete(root, state, entries)
         require_lock(root, state, entries)
         require_no_new_findings(root, state)
-        require_green(root, state, "with no planned test still skipped")
         label_finished(root, state)
     state["finished"] = now()
     state["request"] = (root / STATE_DIR / "request.md").read_text()
@@ -628,7 +623,7 @@ def cmd_finish(root, args):
     (root / STATE_DIR / "request.md").unlink()  # the finished record now holds the request; nothing of this plan is left for the next
     shutil.rmtree(root / STATE_DIR / "locked", ignore_errors=True)
     print("Abandoned: tests still carrying a planned mark will join the next plan unless the mark is removed." if args.abandon
-          else "Finished: the build has reached every planned test, the suite passes, and each plan mark is now an `fbk:acceptance` label.")
+          else "Finished: the build has reached every planned test and each plan mark is now an `fbk:acceptance` label.")
 
 
 def use_folder_from_before_0_7_2(root):
@@ -649,11 +644,11 @@ def main(argv=None):
     p.add_argument("--request", required=True, help="file holding the request, word for word")
     p.add_argument("--check", required=True, help="command that runs the project's whole test suite")
     p.add_argument("--bodies", choices=("author", "implementer"),
-                   help="who writes test bodies: a separate author before the lock (the default), or the implementer at each step")
-    p.add_argument("--session", choices=("agents", "one"), default="agents",
-                   help="who does the work: a subagent for each piece (the default), or this one session for all of it")
-    p.add_argument("--tidy", choices=("self", "agent"),
-                   help="who does the final refactor of the whole change: a fresh subagent (the default with a subagent for each piece), or this session (the default with one session)")
+                   help="who writes test bodies: a separate author (default for agents), or the implementer (default for one session)")
+    p.add_argument("--session", choices=("agents", "one"), default="one",
+                   help="who does the work: one session (the default), or a subagent for each piece")
+    p.add_argument("--tidy", choices=("self", "agent"), default="agent",
+                   help="who does the final refactor of the whole change: a fresh subagent (the default), or this session")
     p.add_argument("--tests", nargs="+", default=[],
                    help="globs of the files that carry marks (default: every file git tracks or would track)")
     p.add_argument("--lint", help="linter command over the production code, printing one `path:line...` line per finding; "

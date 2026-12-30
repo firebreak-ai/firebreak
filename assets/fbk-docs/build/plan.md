@@ -4,12 +4,12 @@ Turn the operator's request into a list of requirements, and ask the operator to
 
 When `fbk.py status` shows a plan that is open but not yet approved, an earlier session started this request and stopped before approval. Skip the rest of this section, run `fbk.py plan` to see the answers recorded so far, and continue the list from there.
 
-Ask the operator which way to build, and suggest one session. If the request already says which way, use that and don't ask.
+Use one session unless the operator explicitly requests separate subagents. Do not ask.
 
 - **One session:** this session writes each test and then its code, and a fresh subagent does the final refactor. Flags: `--session one --tidy agent`.
-- **Separate subagents:** one subagent writes the tests, a second reviews them, and a fresh subagent builds each task. No flags.
+- **Separate subagents:** one subagent writes the tests, a second reviews them, and a fresh subagent builds each task. Flags: `--session agents`.
 
-Save the request word for word in a file, then run `fbk.py init --request <file> --check "<the command that runs the project's whole test suite>"` with the flags of the way the operator chose. When the project configures a linter, add `--lint "<its command over the production code, in a format that prints path:line:col: RULE message>"`: the build then leaves no more lint findings than the code has now.
+Save the request word for word in a file, then run `fbk.py init --request <file> --check "<the command that runs the project's whole test suite>"` with the flags for the selected build mode. When the project configures a linter, add `--lint "<its command over the production code, in a format that prints path:line:col: RULE message>"`: the build then leaves no more lint findings than the code has now.
 
 ## Survey the code first
 

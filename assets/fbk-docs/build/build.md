@@ -18,10 +18,12 @@ Give each implementer the output of `fbk.py brief <task>`, `steps.md` beside thi
 
 An implementer that reports a test contradicting the request has stopped on purpose. Take the report to the operator.
 
+Run the full test suite only before handoff to the final refactor. Fix any failures before handoff so that refactoring starts from a known-good state.
+
 ## Final refactor
 
-When every task is complete, launch one subagent with `../refactor.md` and `../domain-concepts.md` to review all the production code this change touched, as `git diff` names it. It looks for what no single task could show: the same knowledge written in two places. Tell it the lint command when the plan has one: `fbk.py finish` refuses while the code has more lint findings than the plan started with.
+When every task is complete, launch one subagent with `../refactor.md` and `../domain-concepts.md` to review all the production code this change touched, as `git diff` names it. It looks for what no single task could show: the same knowledge written in two places. Give it the focused test commands and any configured lint command: `fbk.py finish` refuses while the code has more lint findings than the plan started with.
 
 ## Finish
 
-Run `fbk.py finish`. When it lists tests the plan marks for removal, delete exactly those tests and run it again. On success it turns each `fbk:planned` mark into the lasting `fbk:acceptance` label. Check first that no planned test is still skipped. Then tell the operator what was built, which tests were added, changed and removed, and what is parked.
+Run the focused tests for the affected modules, then run `fbk.py finish`. When it lists tests the plan marks for removal, delete exactly those tests and run it again. On success it turns each `fbk:planned` mark into the lasting `fbk:acceptance` label. Check first that no planned test is still skipped. Then tell the operator what was built, which tests were added, changed and removed, and what is parked.
